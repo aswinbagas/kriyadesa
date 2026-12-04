@@ -1,0 +1,14 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    body {
+        background-color: #FAF7F2;
+        color: #26211D;
+    }
+}
+
+[x-cloak] {
+    display: none !important;
+}
