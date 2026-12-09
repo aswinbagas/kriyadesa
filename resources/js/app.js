@@ -69,7 +69,7 @@ Alpine.data('productGallery', (config = {}) => ({
             animation: 180,
             draggable: '[data-gallery-item]',
             ghostClass: 'opacity-40',
-            chosenClass: 'ring-2 ring-[#B85032]',
+            chosenClass: 'shadow-lg',
             onStart() {
                 document.body.classList.add('sorting');
                 const fallbackEl = document.querySelector('.sortable-fallback');
