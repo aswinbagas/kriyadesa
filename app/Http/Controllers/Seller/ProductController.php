@@ -11,6 +11,7 @@ use App\Models\Store;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -169,7 +170,12 @@ class ProductController extends Controller
             'height_cm' => ['required', 'integer', 'min:1'],
             'max_items_per_crate' => ['required', 'integer', 'min:1', 'max:500'],
             'wooden_crate_fee' => ['required', 'numeric', 'min:0'],
+            'images' => ['nullable', 'array'],
             'images.*' => ['nullable', 'image', 'max:4096'],
+            'delete_image_ids' => ['nullable', 'array'],
+            'delete_image_ids.*' => ['integer'],
+            'gallery_order' => ['nullable', 'array'],
+            'gallery_order.*' => ['string', 'max:50'],
             'tiers' => ['nullable', 'array'],
             'tiers.*.min_qty' => ['nullable', 'integer', 'min:2'],
             'tiers.*.max_qty' => ['nullable', 'integer', 'min:2'],
@@ -179,25 +185,89 @@ class ProductController extends Controller
 
     private function syncImages(Request $request, Product $product): void
     {
-        if (! $request->hasFile('images')) {
+        $deleteIds = collect($request->input('delete_image_ids', []))
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0)
+            ->values()
+            ->all();
+
+        if (! empty($deleteIds)) {
+            $imagesToDelete = $product->images()->whereIn('id', $deleteIds)->get();
+
+            foreach ($imagesToDelete as $image) {
+                if (Str::startsWith($image->image_url, 'storage/')) {
+                    $diskPath = Str::after($image->image_url, 'storage/');
+                    Storage::disk('public')->delete($diskPath);
+                }
+
+                $image->delete();
+            }
+        }
+
+        $createdImagesByIndex = [];
+        if ($request->hasFile('images')) {
+            $sortOrder = (int) $product->images()->max('sort_order');
+
+            foreach ($request->file('images') as $index => $file) {
+                if (! $file || ! $file->isValid()) {
+                    continue;
+                }
+
+                $path = $file->store('products', 'public');
+                $createdImagesByIndex[(int) $index] = ProductImage::create([
+                    'product_id' => $product->id,
+                    'image_url' => 'storage/' . $path,
+                    'is_primary' => false,
+                    'sort_order' => ++$sortOrder,
+                ]);
+            }
+        }
+
+        $remainingImages = $product->images()
+            ->reorder()
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get()
+            ->keyBy('id');
+
+        if ($remainingImages->isEmpty()) {
             return;
         }
 
-        $hasPrimary = $product->images()->where('is_primary', true)->exists();
-        $sortOrder = (int) $product->images()->max('sort_order');
-
-        foreach ($request->file('images') as $index => $file) {
-            $path = $file->store('products', 'public');
-            $isPrimary = ! $hasPrimary && $index === 0;
-            if ($isPrimary) {
-                $hasPrimary = true;
+        $orderedIds = [];
+        foreach ($request->input('gallery_order', []) as $token) {
+            if (! is_string($token)) {
+                continue;
             }
 
-            ProductImage::create([
-                'product_id' => $product->id,
-                'image_url' => 'storage/' . $path,
-                'is_primary' => $isPrimary,
-                'sort_order' => ++$sortOrder,
+            if (preg_match('/^existing:(\d+)$/', $token, $matches)) {
+                $id = (int) $matches[1];
+                if ($remainingImages->has($id) && ! in_array($id, $orderedIds, true)) {
+                    $orderedIds[] = $id;
+                }
+            } elseif (preg_match('/^new:(\d+)$/', $token, $matches)) {
+                $newIndex = (int) $matches[1];
+                if (isset($createdImagesByIndex[$newIndex])) {
+                    $id = (int) $createdImagesByIndex[$newIndex]->id;
+                    if ($remainingImages->has($id) && ! in_array($id, $orderedIds, true)) {
+                        $orderedIds[] = $id;
+                    }
+                }
+            }
+        }
+
+        foreach ($remainingImages->keys() as $remainingId) {
+            $id = (int) $remainingId;
+            if (! in_array($id, $orderedIds, true)) {
+                $orderedIds[] = $id;
+            }
+        }
+
+        foreach (array_values($orderedIds) as $index => $imageId) {
+            $position = $index + 1;
+            $product->images()->where('id', $imageId)->update([
+                'sort_order' => $position,
+                'is_primary' => $position === 1,
             ]);
         }
     }

@@ -3,20 +3,22 @@
     $existingTiers = $isEdit
         ? $product->wholesaleTiers->map(fn($t) => ['min_qty' => $t->min_qty, 'max_qty' => $t->max_qty, 'unit_price' => (int) $t->unit_price])->values()->all()
         : [];
+    $existingImages = $isEdit ? $product->images : collect();
+    $existingImagesPayload = $existingImages->map(fn($img) => [
+        'id' => $img->id,
+        'url' => asset($img->image_url),
+    ])->values()->all();
 @endphp
 
 <x-seller-layout :title="$isEdit ? 'Edit Produk — KriyaDesa' : 'Tambah Produk — KriyaDesa'">
     <div class="bg-white border border-[#E8DFD5] rounded-2xl p-6"
-         x-data="{
-            availability: '{{ old('availability_type', $product->availability_type ?? 'ready_stock') }}',
-            tiers: {{ json_encode(old('tiers', $existingTiers)) }},
-            addTier() {
-                this.tiers.push({ min_qty: '', max_qty: '', unit_price: '' });
-            },
-            removeTier(idx) {
-                this.tiers.splice(idx, 1);
-            }
-         }">
+         x-data="productGallery(@js([
+            'availability' => old('availability_type', $product->availability_type ?? 'ready_stock'),
+            'tiers' => old('tiers', $existingTiers),
+            'existingImages' => $existingImagesPayload,
+            'oldDeleteIds' => array_values(array_map('intval', old('delete_image_ids', []))),
+            'oldGalleryOrder' => array_values(old('gallery_order', [])),
+         ]))">
         <div class="flex items-center justify-between mb-6 pb-4 border-b border-[#E8DFD5]">
             <h1 class="text-xl font-bold text-[#26211D]">{{ $isEdit ? 'Edit Produk Gerabah' : 'Tambah Produk Gerabah Baru' }}</h1>
             <a href="{{ route('seller.products.index') }}" class="text-xs font-semibold text-[#6E655F] hover:text-[#26211D]">&larr; Kembali</a>
@@ -133,15 +135,117 @@
             </div>
 
             <!-- Images & Status -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-                <div>
-                    <label class="block text-xs font-semibold mb-1">Unggah Foto Produk (bisa pilih lebih dari satu)</label>
-                    <input type="file" name="images[]" multiple accept="image/*" class="text-xs">
+            <div class="p-4 rounded-2xl bg-[#FAF7F2] border border-[#E8DFD5] space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <p class="text-xs font-bold uppercase text-[#26211D]">Galeri Foto Produk</p>
+                        <p class="text-[11px] text-[#6E655F] mt-0.5">
+                            Seret (drag &amp; drop) foto untuk mengatur urutan. Foto paling kiri (urutan #1) otomatis menjadi Foto Utama.
+                        </p>
+                    </div>
+                    <label class="flex items-center gap-2 text-xs font-semibold">
+                        <input type="checkbox" name="is_active" value="1" {{ old('is_active', $product->is_active ?? true) ? 'checked' : '' }} class="rounded text-[#B85032]">
+                        <span>Tampilkan Produk di Etalase</span>
+                    </label>
                 </div>
-                <label class="flex items-center gap-2 text-xs font-semibold">
-                    <input type="checkbox" name="is_active" value="1" {{ old('is_active', $product->is_active ?? true) ? 'checked' : '' }} class="rounded text-[#B85032]">
-                    <span>Tampilkan Produk di Etalase</span>
-                </label>
+
+                <!-- Unified Sortable Gallery (Existing + New Photos) -->
+                <div x-show="galleryItems.length > 0" x-cloak class="space-y-2">
+                    <div x-sort.ghost="reorderBySort($item, $position)"
+                         x-sort:config="sortConfig()"
+                         class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <template x-for="(item, idx) in galleryItems" :key="item.uid">
+                            <div data-gallery-item
+                                 x-sort:item="item.uid"
+                                 class="cursor-grab active:cursor-grabbing select-none rounded-xl bg-white border p-2 space-y-2 transition-colors"
+                                 :class="idx === 0 ? 'border-[#B85032] ring-2 ring-[#B85032]/20' : 'border-[#E8DFD5] hover:border-[#C9B9AA]'">
+                                <div class="relative aspect-square rounded-lg overflow-hidden bg-[#FAF7F2]">
+                                    <img :src="item.url" :alt="item.name" class="w-full h-full object-cover pointer-events-none">
+
+                                    <span x-show="idx === 0"
+                                          class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-md bg-[#B85032] text-white text-[10px] font-bold shadow-sm">
+                                        Utama
+                                    </span>
+                                    <span x-show="idx > 0"
+                                          class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-md bg-[#26211D]/75 text-white text-[10px] font-bold"
+                                          x-text="'#' + (idx + 1)">
+                                    </span>
+
+                                    <span x-show="item.type === 'new'"
+                                          class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-[#2E6F40] text-white text-[10px] font-bold shadow-sm">
+                                        Baru
+                                    </span>
+                                </div>
+
+                                <input type="hidden" name="gallery_order[]" :value="galleryOrderToken(item)">
+
+                                <div x-sort:ignore class="flex items-center justify-between gap-1 pt-0.5 text-[11px]">
+                                    <div class="flex items-center gap-1">
+                                        <button type="button"
+                                                @click="moveItem(idx, -1)"
+                                                :disabled="idx === 0"
+                                                title="Geser ke kiri"
+                                                class="px-1.5 py-0.5 rounded border border-[#E8DFD5] text-[#6E655F] hover:text-[#26211D] hover:bg-[#FAF7F2] disabled:opacity-30 disabled:cursor-not-allowed">&larr;</button>
+                                        <button type="button"
+                                                @click="moveItem(idx, 1)"
+                                                :disabled="idx === galleryItems.length - 1"
+                                                title="Geser ke kanan"
+                                                class="px-1.5 py-0.5 rounded border border-[#E8DFD5] text-[#6E655F] hover:text-[#26211D] hover:bg-[#FAF7F2] disabled:opacity-30 disabled:cursor-not-allowed">&rarr;</button>
+                                    </div>
+
+                                    <button type="button"
+                                            @click="removeItem(item.uid)"
+                                            class="font-semibold text-red-600 hover:text-red-700"
+                                            x-text="item.type === 'existing' ? 'Hapus' : 'Batal'"></button>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- Hidden inputs & recovery strip for deleted existing photos -->
+                <div x-show="deletedExistingImages.length > 0" x-cloak class="rounded-xl border border-red-200 bg-red-50/60 p-3 space-y-2">
+                    <template x-for="del in deletedExistingImages" :key="'del-' + del.id">
+                        <input type="hidden" name="delete_image_ids[]" :value="del.id">
+                    </template>
+                    <p class="text-xs font-semibold text-red-700">
+                        Foto yang akan dihapus saat disimpan (<span x-text="deletedExistingImages.length"></span>):
+                    </p>
+                    <div class="flex flex-wrap gap-2">
+                        <template x-for="del in deletedExistingImages" :key="'del-chip-' + del.id">
+                            <div class="flex items-center gap-2 bg-white border border-red-200 rounded-lg p-1.5 pr-2.5">
+                                <img :src="del.url" alt="Foto akan dihapus" class="w-8 h-8 rounded object-cover opacity-70">
+                                <button type="button"
+                                        @click="restoreDeletedImage(del.id)"
+                                        class="text-[11px] font-semibold text-[#26211D] hover:text-[#B85032]">
+                                    Batalkan
+                                </button>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- Upload New Photos -->
+                <div class="space-y-2">
+                    <input type="file" name="images[]" multiple accept="image/*" x-ref="fileInput" class="hidden">
+
+                    <label class="flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[#D7C9BA] bg-white hover:border-[#B85032] hover:bg-[#FAF7F2]/60 px-4 py-5 text-center cursor-pointer transition"
+                           @dragover.prevent="$el.classList.add('border-[#B85032]', 'bg-[#FAF7F2]')"
+                           @dragleave.prevent="$el.classList.remove('border-[#B85032]', 'bg-[#FAF7F2]')"
+                           @drop.prevent="$el.classList.remove('border-[#B85032]', 'bg-[#FAF7F2]'); handleNewImages({ target: { files: $event.dataTransfer.files } })">
+                        <span class="text-xs font-semibold text-[#26211D]">
+                            + {{ $isEdit ? 'Pilih atau seret foto baru / tambahan ke sini' : 'Pilih atau seret foto produk ke sini' }}
+                        </span>
+                        <span class="text-[11px] text-[#6E655F]">
+                            Bisa pilih lebih dari satu foto (maks. 4MB/foto). Foto baru dapat langsung digeser ke paling kiri sebagai Foto Utama.
+                        </span>
+                        <input type="file"
+                               multiple
+                               accept="image/*"
+                               @change="handleNewImages($event); $event.target.value = ''"
+                               class="hidden">
+                    </label>
+                </div>
             </div>
 
             <div class="pt-4 border-t border-[#E8DFD5] flex justify-end">
