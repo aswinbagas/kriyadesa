@@ -13,6 +13,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Railway terminates HTTPS at its reverse proxy. Trust its forwarded
+        // headers so Laravel generates HTTPS URLs for Vite assets and links.
+        $middleware->trustProxies(at: '*');
+
         $middleware->alias([
             'role' => EnsureUserRole::class,
             'store.access' => EnsureStoreAccess::class,
