@@ -3,11 +3,9 @@
 namespace App\Http\Controllers\Buyer;
 
 use App\Http\Controllers\Controller;
-use App\Models\Category;
 use App\Models\Product;
 use App\Models\Review;
 use App\Models\Store;
-use App\Models\SubOrder;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -15,17 +13,6 @@ class HomeController extends Controller
 {
     public function index(Request $request): View
     {
-        $categories = Category::orderBy('name')->get();
-        $stores = Store::where('status', 'active')->orderBy('name')->get();
-
-        $finishingTypes = Product::query()
-            ->where('is_active', true)
-            ->whereNotNull('finishing_type')
-            ->distinct()
-            ->pluck('finishing_type')
-            ->filter()
-            ->values();
-
         $query = Product::query()
             ->with(['store', 'category', 'images', 'wholesaleTiers'])
             ->withAvg('reviews', 'rating')
@@ -52,10 +39,6 @@ class HomeController extends Controller
             }
         }
 
-        if ($finishing = $request->query('finishing')) {
-            $query->where('finishing_type', $finishing);
-        }
-
         if ($storeSlug = $request->query('store')) {
             $query->whereHas('store', fn ($q) => $q->where('slug', $storeSlug));
         }
@@ -68,21 +51,19 @@ class HomeController extends Controller
 
         $products = $query->paginate(12)->withQueryString();
 
-        $villageStats = [
-            'active_stores' => $stores->count(),
-            'active_products' => Product::where('is_active', true)
-                ->whereHas('store', fn ($q) => $q->where('status', 'active'))
-                ->count(),
-            'categories_count' => $categories->count(),
-            'completed_orders' => SubOrder::where('status', 'completed')->count(),
-        ];
+        // Used by the homepage carousel. Product images are dynamic so seller-uploaded
+        // photos automatically become part of the visual banner.
+        $featuredProducts = Product::query()
+            ->with(['store', 'images'])
+            ->where('is_active', true)
+            ->whereHas('store', fn ($q) => $q->where('status', 'active'))
+            ->latest()
+            ->take(1)
+            ->get();
 
         return view('buyer.home', compact(
             'products',
-            'categories',
-            'stores',
-            'finishingTypes',
-            'villageStats'
+            'featuredProducts'
         ));
     }
 

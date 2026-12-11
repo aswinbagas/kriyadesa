@@ -7,6 +7,30 @@
         background-color: #FAF7F2;
         color: #26211D;
     }
+
+    html {
+        scrollbar-color: #C7B8AA #FAF7F2;
+        scrollbar-width: thin;
+    }
+
+    ::-webkit-scrollbar {
+        width: 12px;
+        height: 12px;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: #FAF7F2;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background: #C7B8AA;
+        border: 3px solid #FAF7F2;
+        border-radius: 999px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+        background: #B85032;
+    }
 }
 
 [x-cloak] {

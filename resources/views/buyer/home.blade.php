@@ -1,106 +1,111 @@
 <x-kriyadesa-layout title="KriyaDesa — Sentra Gerabah BUMDes">
-    <!-- Hero Section -->
-    <section class="bg-white border border-[#E8DFD5] rounded-3xl p-6 sm:p-8 mb-8 overflow-hidden">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-            <div class="lg:col-span-8 space-y-3">
-                <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-[#FEF3C7] text-[#B45309]">
-                    1 BUMDes • Banyak Lapak • Khusus Gerabah Desa
-                </span>
-                <h1 class="text-2xl sm:text-4xl font-extrabold text-[#26211D] leading-tight">
-                    Gerabah Asli Pengrajin Desa, <span class="text-[#B85032]">Aman Sampai Tujuan</span>
-                </h1>
-                <p class="text-sm sm:text-base text-[#6E655F] max-w-2xl">
-                    Belanja langsung dari sanggar gerabah lokal dalam satu checkout gabungan. Setiap pesanan melalui <strong>Quality Control fisik & packing peti kayu</strong> terpusat di Gudang BUMDes.
-                </p>
-                <div class="flex flex-wrap items-center gap-2 pt-2">
-                    @foreach ($categories as $cat)
-                        <a href="{{ route('home', array_merge(request()->except('page'), ['category' => $cat->slug])) }}"
-                           class="px-3.5 py-1.5 rounded-full text-xs font-semibold border transition {{ request('category') === $cat->slug ? 'bg-[#B85032] text-white border-[#B85032]' : 'bg-[#FAF7F2] text-[#26211D] border-[#E8DFD5] hover:border-[#B85032]' }}">
-                            {{ $cat->name }}
-                        </a>
-                    @endforeach
-                    <a href="#profil-desa"
-                       class="px-3.5 py-1.5 rounded-full text-xs font-semibold border border-[#B85032]/30 bg-white text-[#B85032] hover:bg-[#FAF7F2] transition">
-                        Tentang Profil Desa &rarr;
-                    </a>
+    <!-- Homepage Carousel: profile desa is intentionally the first message visitors see. -->
+    @php
+        $featuredProduct = $featuredProducts->first();
+        $featuredImage = $featuredProduct?->primary_image_url;
+    @endphp
+    <section id="profil-desa" class="scroll-mt-32 mb-8" x-data="{ active: 0, slide: 1, paused: false, total: 4, transitioning: true, moving: false, init() { setInterval(() => { if (!this.paused) this.next() }, 5500) }, next() { if (this.moving) return; this.moving = true; this.transitioning = true; this.slide++ }, previous() { if (this.moving) return; this.moving = true; this.transitioning = true; this.slide-- }, goTo(index) { if (this.moving || this.active === index) return; this.moving = true; this.transitioning = true; this.slide = index + 1; this.active = index }, finishSlide() { if (this.slide === this.total + 1) { this.transitioning = false; this.slide = 1 } else if (this.slide === 0) { this.transitioning = false; this.slide = this.total } this.active = this.slide - 1; this.moving = false } }" @mouseenter="paused = true" @mouseleave="paused = false">
+        <div class="relative min-h-[360px] sm:min-h-[390px] rounded-3xl overflow-hidden shadow-sm" role="region" aria-roledescription="carousel" aria-label="Informasi unggulan KriyaDesa">
+            <div class="flex min-h-[360px] sm:min-h-[390px] ease-in-out motion-reduce:transition-none" :class="transitioning ? 'transition-transform duration-700' : ''" :style="`transform: translateX(-${slide * 100}%);`" @transitionend="finishSlide()">
+            <!-- Clone of the final slide, used for a seamless previous transition -->
+            <article class="relative w-full shrink-0 overflow-hidden bg-[#B85032] text-white" aria-hidden="true">
+                <div class="absolute -right-14 bottom-[-80px] w-80 h-80 rounded-full bg-[#F4C5A9]/25"></div>
+                <div class="absolute right-14 top-10 grid grid-cols-3 gap-3 opacity-30"><span class="w-14 h-20 rounded-b-3xl rounded-t-lg border-4 border-white"></span><span class="w-14 h-14 mt-8 rounded-full border-4 border-white"></span><span class="w-14 h-24 rounded-t-[2rem] border-4 border-white"></span></div>
+                <div class="relative h-full min-h-[360px] sm:min-h-[390px] max-w-3xl flex flex-col justify-center px-6 sm:px-10 lg:px-14 py-12">
+                    <span class="inline-flex w-fit rounded-full bg-white/15 border border-white/20 px-3 py-1 text-xs font-bold text-[#FCE9D9]">Untuk Usaha &amp; Acara</span>
+                    <h2 class="mt-4 max-w-xl text-3xl sm:text-4xl lg:text-5xl font-extrabold leading-tight">Pesan lebih banyak, harga makin bersahabat.</h2>
+                    <p class="mt-3 max-w-lg text-sm sm:text-base leading-relaxed text-[#FCE9D9]">Nikmati harga grosir bertingkat untuk suvenir, restoran, kafe, dan kebutuhan dekorasi usaha.</p>
                 </div>
+            </article>
+            <!-- 1. Village profile -->
+            <article class="relative w-full shrink-0 overflow-hidden bg-[#352E2A] text-white">
+                <div class="absolute inset-y-0 right-0 w-full sm:w-[52%] opacity-35 sm:opacity-100">
+                    @if ($featuredImage)
+                        <img src="{{ asset($featuredImage) }}" alt="{{ $featuredProduct->name }}" class="w-full h-full object-cover">
+                    @else
+                        <div class="w-full h-full bg-[radial-gradient(circle_at_70%_30%,#D16B4B,transparent_28%),linear-gradient(135deg,#5D2414,#352E2A)]"></div>
+                    @endif
+                    <div class="absolute inset-0 bg-gradient-to-r from-[#352E2A] via-[#352E2A]/45 to-transparent"></div>
+                </div>
+                <div class="relative h-full min-h-[360px] sm:min-h-[390px] max-w-3xl flex flex-col justify-center px-6 sm:px-10 lg:px-14 py-12">
+                    <span class="inline-flex w-fit items-center gap-2 rounded-full bg-white/15 border border-white/20 px-3 py-1 text-xs font-semibold text-[#FCE9D9]">Sentra Gerabah Desa</span>
+                    <h1 class="mt-4 max-w-xl text-3xl sm:text-4xl lg:text-5xl font-extrabold leading-tight">Dari desa, untuk ruang yang lebih bermakna.</h1>
+                    <p class="mt-3 max-w-lg text-sm sm:text-base leading-relaxed text-[#F4DDD0]">KriyaDesa menyatukan karya pengrajin lokal dalam satu ekosistem BUMDes—agar tradisi gerabah terus hidup dan menjangkau lebih banyak rumah.</p>
+                    @if ($featuredProduct)
+                        <a href="{{ route('store.show', $featuredProduct->store->slug) }}" class="mt-6 inline-flex w-fit items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#352E2A] hover:bg-[#FCE9D9] transition">Kenali Pengrajin Kami <span aria-hidden="true">→</span></a>
+                    @endif
+                </div>
+            </article>
+
+            <!-- 2. Product-focused image banner -->
+            <article class="relative w-full shrink-0 overflow-hidden bg-[#F0DED0]">
+                <div class="absolute inset-y-0 right-0 w-full sm:w-[55%]">
+                    @if ($featuredImage)
+                        <img src="{{ asset($featuredImage) }}" alt="Koleksi gerabah {{ $featuredProduct->name }}" class="w-full h-full object-cover">
+                    @else
+                        <div class="w-full h-full bg-[radial-gradient(circle_at_50%_45%,#E8A278,transparent_20%),linear-gradient(135deg,#F7E9DB,#C15A39)]"></div>
+                    @endif
+                    <div class="absolute inset-0 bg-gradient-to-r from-[#F0DED0] via-[#F0DED0]/80 to-[#F0DED0]/10"></div>
+                </div>
+                <div class="relative h-full min-h-[360px] sm:min-h-[390px] max-w-3xl flex flex-col justify-center px-6 sm:px-10 lg:px-14 py-12">
+                    <span class="inline-flex w-fit rounded-full bg-[#B85032]/10 px-3 py-1 text-xs font-bold text-[#963D24]">Koleksi Pilihan Pengrajin</span>
+                    <h2 class="mt-4 max-w-xl text-3xl sm:text-4xl lg:text-5xl font-extrabold leading-tight text-[#26211D]">Gerabah autentik untuk setiap sudut ruang.</h2>
+                    <p class="mt-3 max-w-lg text-sm sm:text-base leading-relaxed text-[#5F5149]">Temukan guci, pot, kendi, peralatan dapur, hingga suvenir yang dibuat dengan tangan dan cerita dari desa.</p>
+                    <a href="{{ route('home') }}" class="mt-6 inline-flex w-fit items-center gap-2 rounded-xl bg-[#B85032] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#963D24] transition">Belanja Sekarang <span aria-hidden="true">→</span></a>
+                </div>
+            </article>
+
+            <!-- 3. Graphic assurance banner -->
+            <article class="relative w-full shrink-0 overflow-hidden bg-[#285C45] text-white">
+                <div class="absolute -right-14 -top-24 w-80 h-80 rounded-full border-[42px] border-[#F6C86E]/20"></div>
+                <div class="absolute right-8 bottom-4 text-[150px] leading-none opacity-15" aria-hidden="true">✓</div>
+                <div class="relative h-full min-h-[360px] sm:min-h-[390px] max-w-3xl flex flex-col justify-center px-6 sm:px-10 lg:px-14 py-12">
+                    <span class="inline-flex w-fit rounded-full bg-[#F6C86E]/20 border border-[#F6C86E]/30 px-3 py-1 text-xs font-bold text-[#FFF0C6]">Jaminan BUMDes</span>
+                    <h2 class="mt-4 max-w-xl text-3xl sm:text-4xl lg:text-5xl font-extrabold leading-tight">Dari gudang QC, sampai utuh di tujuan.</h2>
+                    <p class="mt-3 max-w-lg text-sm sm:text-base leading-relaxed text-[#D7E8DE]">Pesanan diperiksa secara fisik, didokumentasikan, dan dipacking aman dengan peti kayu sebelum dikirim.</p>
+                    <div class="mt-6 flex flex-wrap gap-2 text-xs font-semibold text-[#FFF0C6]"><span class="rounded-lg bg-white/10 px-3 py-2">✓ QC fisik</span><span class="rounded-lg bg-white/10 px-3 py-2">✓ Bukti foto</span><span class="rounded-lg bg-white/10 px-3 py-2">✓ Packing kayu</span></div>
+                </div>
+            </article>
+
+            <!-- 4. Graphic wholesale banner -->
+            <article class="relative w-full shrink-0 overflow-hidden bg-[#B85032] text-white">
+                <div class="absolute -right-14 bottom-[-80px] w-80 h-80 rounded-full bg-[#F4C5A9]/25"></div>
+                <div class="absolute right-14 top-10 grid grid-cols-3 gap-3 opacity-30" aria-hidden="true"><span class="w-14 h-20 rounded-b-3xl rounded-t-lg border-4 border-white"></span><span class="w-14 h-14 mt-8 rounded-full border-4 border-white"></span><span class="w-14 h-24 rounded-t-[2rem] border-4 border-white"></span></div>
+                <div class="relative h-full min-h-[360px] sm:min-h-[390px] max-w-3xl flex flex-col justify-center px-6 sm:px-10 lg:px-14 py-12">
+                    <span class="inline-flex w-fit rounded-full bg-white/15 border border-white/20 px-3 py-1 text-xs font-bold text-[#FCE9D9]">Untuk Usaha &amp; Acara</span>
+                    <h2 class="mt-4 max-w-xl text-3xl sm:text-4xl lg:text-5xl font-extrabold leading-tight">Pesan lebih banyak, harga makin bersahabat.</h2>
+                    <p class="mt-3 max-w-lg text-sm sm:text-base leading-relaxed text-[#FCE9D9]">Nikmati harga grosir bertingkat untuk suvenir, restoran, kafe, dan kebutuhan dekorasi usaha.</p>
+                    <a href="{{ route('home') }}" class="mt-6 inline-flex w-fit items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#963D24] hover:bg-[#FCE9D9] transition">Lihat Produk Grosir <span aria-hidden="true">→</span></a>
+                </div>
+            </article>
+            <!-- Clone of the first slide, used for a seamless next transition -->
+            <article class="relative w-full shrink-0 overflow-hidden bg-[#352E2A] text-white" aria-hidden="true">
+                <div class="absolute inset-y-0 right-0 w-full sm:w-[52%] opacity-35 sm:opacity-100">
+                    @if ($featuredImage)
+                        <img src="{{ asset($featuredImage) }}" alt="" class="w-full h-full object-cover">
+                    @else
+                        <div class="w-full h-full bg-[radial-gradient(circle_at_70%_30%,#D16B4B,transparent_28%),linear-gradient(135deg,#5D2414,#352E2A)]"></div>
+                    @endif
+                    <div class="absolute inset-0 bg-gradient-to-r from-[#352E2A] via-[#352E2A]/45 to-transparent"></div>
+                </div>
+                <div class="relative h-full min-h-[360px] sm:min-h-[390px] max-w-3xl flex flex-col justify-center px-6 sm:px-10 lg:px-14 py-12">
+                    <span class="inline-flex w-fit items-center gap-2 rounded-full bg-white/15 border border-white/20 px-3 py-1 text-xs font-semibold text-[#FCE9D9]">Sentra Gerabah Desa</span>
+                    <h2 class="mt-4 max-w-xl text-3xl sm:text-4xl lg:text-5xl font-extrabold leading-tight">Dari desa, untuk ruang yang lebih bermakna.</h2>
+                    <p class="mt-3 max-w-lg text-sm sm:text-base leading-relaxed text-[#F4DDD0]">KriyaDesa menyatukan karya pengrajin lokal dalam satu ekosistem BUMDes—agar tradisi gerabah terus hidup dan menjangkau lebih banyak rumah.</p>
+                </div>
+            </article>
             </div>
-            <div class="lg:col-span-4 bg-[#FAF7F2] border border-[#E8DFD5] rounded-2xl p-4 space-y-2.5 text-xs">
-                <p class="font-bold text-sm text-[#26211D]">Jaminan Transaksi BUMDes</p>
-                <div class="flex items-start gap-2.5 text-[#6E655F]">
-                    <span class="w-5 h-5 rounded-full bg-[#EBF5EE] text-[#2E6F40] flex items-center justify-center font-bold shrink-0">1</span>
-                    <span>Dana ditahan aman (<em>escrow</em>) di rekening BUMDes hingga gerabah diterima utuh.</span>
-                </div>
-                <div class="flex items-start gap-2.5 text-[#6E655F]">
-                    <span class="w-5 h-5 rounded-full bg-[#EBF5EE] text-[#2E6F40] flex items-center justify-center font-bold shrink-0">2</span>
-                    <span>Foto bukti QC gudang sebelum barang dipeti kayu & dikirim ekspedisi.</span>
-                </div>
-                <div class="flex items-start gap-2.5 text-[#6E655F]">
-                    <span class="w-5 h-5 rounded-full bg-[#EBF5EE] text-[#2E6F40] flex items-center justify-center font-bold shrink-0">3</span>
-                    <span>Harga grosir bertingkat otomatis untuk pembelian suvenir & restoran.</span>
-                </div>
+
+            <button type="button" @click="previous()" class="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 text-[#26211D] shadow-sm hover:bg-white" aria-label="Banner sebelumnya">‹</button>
+            <button type="button" @click="next()" class="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 text-[#26211D] shadow-sm hover:bg-white" aria-label="Banner berikutnya">›</button>
+            <div class="absolute bottom-5 left-1/2 -translate-x-1/2 flex gap-2" role="tablist" aria-label="Pilih banner">
+                <template x-for="index in total" :key="index"><button type="button" @click="goTo(index - 1)" class="h-2.5 rounded-full transition-all" :class="active === index - 1 ? 'w-7 bg-white' : 'w-2.5 bg-white/55 hover:bg-white/80'" :aria-label="`Tampilkan banner ${index}`"></button></template>
             </div>
         </div>
     </section>
 
-    <!-- Filter Bar -->
-    <section class="bg-white border border-[#E8DFD5] rounded-2xl p-4 mb-6">
-        <form method="GET" action="{{ route('home') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-            <div class="lg:col-span-2">
-                <input type="text" name="q" value="{{ request('q') }}" placeholder="Cari guci, pot terakota, kendi, lapak..."
-                    class="w-full rounded-xl border-[#E8DFD5] focus:border-[#B85032] focus:ring-[#B85032] text-sm">
-            </div>
-
-            <select name="category" class="rounded-xl border-[#E8DFD5] focus:border-[#B85032] focus:ring-[#B85032] text-sm">
-                <option value="">Semua Kategori</option>
-                @foreach ($categories as $cat)
-                    <option value="{{ $cat->slug }}" {{ request('category') === $cat->slug ? 'selected' : '' }}>
-                        {{ $cat->name }}
-                    </option>
-                @endforeach
-            </select>
-
-            <select name="availability" class="rounded-xl border-[#E8DFD5] focus:border-[#B85032] focus:ring-[#B85032] text-sm">
-                <option value="">Semua Ketersediaan</option>
-                <option value="ready_stock" {{ request('availability') === 'ready_stock' ? 'selected' : '' }}>Ready Stock</option>
-                <option value="pre_order" {{ request('availability') === 'pre_order' ? 'selected' : '' }}>Pre-Order</option>
-            </select>
-
-            <select name="finishing" class="rounded-xl border-[#E8DFD5] focus:border-[#B85032] focus:ring-[#B85032] text-sm">
-                <option value="">Semua Finishing</option>
-                @foreach ($finishingTypes as $finish)
-                    <option value="{{ $finish }}" {{ request('finishing') === $finish ? 'selected' : '' }}>
-                        {{ $finish }}
-                    </option>
-                @endforeach
-            </select>
-
-            <div class="flex gap-2">
-                <button type="submit" class="flex-1 px-4 py-2 rounded-xl bg-[#B85032] hover:bg-[#963D24] text-white text-sm font-semibold transition">
-                    Terapkan
-                </button>
-                @if (request()->anyFilled(['q', 'category', 'availability', 'finishing', 'store', 'sort']))
-                    <a href="{{ route('home') }}" class="px-3 py-2 rounded-xl border border-[#E8DFD5] text-sm text-[#6E655F] hover:bg-[#FAF7F2]">
-                        Reset
-                    </a>
-                @endif
-            </div>
-        </form>
-    </section>
-
-    <!-- Store Pills -->
-    <section class="mb-6 flex items-center gap-2 overflow-x-auto pb-1">
-        <span class="text-xs font-semibold text-[#6E655F] shrink-0">Lapak Pengrajin:</span>
-        @foreach ($stores as $st)
-            <a href="{{ route('store.show', $st->slug) }}"
-               class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E8DFD5] hover:border-[#B85032] text-xs font-semibold text-[#26211D] transition">
-                <span class="w-2 h-2 rounded-full bg-[#B85032]"></span>
-                {{ $st->name }}
-            </a>
-        @endforeach
-    </section>
-
     <!-- Product Grid -->
+    <section id="katalog" class="scroll-mt-32">
     @if ($products->isEmpty())
         <div class="bg-white border border-[#E8DFD5] rounded-2xl p-12 text-center">
             <p class="text-lg font-bold text-[#26211D]">Produk gerabah tidak ditemukan</p>
@@ -108,7 +113,7 @@
             <a href="{{ route('home') }}" class="inline-block mt-4 px-5 py-2.5 rounded-xl bg-[#B85032] text-white text-sm font-semibold">Lihat Semua Produk</a>
         </div>
     @else
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div class="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
             @foreach ($products as $product)
                 <article class="bg-white border border-[#E8DFD5] rounded-2xl overflow-hidden flex flex-col hover:shadow-md transition">
                     <a href="{{ route('product.show', $product->slug) }}" class="block relative aspect-square bg-[#FAF7F2] overflow-hidden">
@@ -137,7 +142,7 @@
                         @endif
                     </a>
 
-                    <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+                    <div class="p-3 sm:p-4 flex-1 flex flex-col justify-between gap-3">
                         <div>
                             <div class="flex items-center justify-between gap-2 text-[11px] text-[#6E655F] mb-1">
                                 <a href="{{ route('store.show', $product->store->slug) }}" class="font-medium hover:text-[#B85032] truncate">
@@ -158,7 +163,7 @@
 
                         <div>
                             <div class="flex items-baseline justify-between gap-2">
-                                <p class="text-lg font-extrabold text-[#B85032]">
+                                <p class="text-base sm:text-lg font-extrabold text-[#B85032]">
                                     Rp {{ number_format((float) $product->price, 0, ',', '.') }}
                                 </p>
                                 @if ($product->reviews_count > 0)
@@ -189,120 +194,5 @@
             {{ $products->links() }}
         </div>
     @endif
-
-    <!-- Profil Desa & Sentra Pengrajin Section -->
-    <section id="profil-desa" class="mt-14 scroll-mt-20 space-y-6">
-        <div class="bg-white border border-[#E8DFD5] rounded-3xl p-6 sm:p-8">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-                <!-- Narasi Desa -->
-                <div class="lg:col-span-7 space-y-4">
-                    <div class="flex items-center gap-3">
-                        <img src="{{ asset('images/logo-mark.jpeg') }}" alt="Lambang Desa Sentra Gerabah" width="48" height="48" class="w-12 h-12 shrink-0 rounded-2xl object-cover border border-[#E8DFD5]">
-                        <div>
-                            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#EBF5EE] text-[#2E6F40]">
-                                Profil Desa Sentra Gerabah
-                            </span>
-                            <h2 class="text-2xl font-extrabold text-[#26211D]">
-                                Desa Sentra Gerabah &amp; BUMDes KriyaDesa
-                            </h2>
-                        </div>
-                    </div>
-
-                    <p class="text-sm text-[#6E655F] leading-relaxed">
-                        Berakar dari tradisi turun-temurun pengrajin tanah liat di <strong>Dusun Krajan</strong> dan <strong>Dusun Karanganyar</strong>, sentra gerabah desa kami memadukan teknik putar tangan klasik, pembakaran kayu jati tradisional, hingga lapisan glasir <em>food-grade</em> modern yang ramah lingkungan.
-                    </p>
-                    <p class="text-sm text-[#6E655F] leading-relaxed">
-                        Melalui <strong>BUMDes KriyaDesa</strong>, seluruh sanggar pengrajin desa berkolaborasi dalam satu ekosistem pemasaran digital. BUMDes mengelola <strong>Gudang QC &amp; Packing Peti Kayu Terpadu</strong>, pendampingan operasional bagi pengrajin senior, serta rekening penampungan (<em>escrow</em>) yang menjamin keutuhan barang bagi pembeli dan pembayaran adil bagi pengrajin.
-                    </p>
-
-                    <!-- Statistik Desa -->
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-                        <div class="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#E8DFD5]">
-                            <p class="text-xs text-[#6E655F]">Sanggar Aktif</p>
-                            <p class="text-2xl font-extrabold text-[#B85032]">{{ $villageStats['active_stores'] }}</p>
-                            <p class="text-[11px] text-[#6E655F]">Lapak warga desa</p>
-                        </div>
-                        <div class="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#E8DFD5]">
-                            <p class="text-xs text-[#6E655F]">Karya Gerabah</p>
-                            <p class="text-2xl font-extrabold text-[#26211D]">{{ $villageStats['active_products'] }}</p>
-                            <p class="text-[11px] text-[#6E655F]">Produk siap kirim &amp; PO</p>
-                        </div>
-                        <div class="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#E8DFD5]">
-                            <p class="text-xs text-[#6E655F]">Kategori Kriya</p>
-                            <p class="text-2xl font-extrabold text-[#2E6F40]">{{ $villageStats['categories_count'] }}</p>
-                            <p class="text-[11px] text-[#6E655F]">Ragam fungsi gerabah</p>
-                        </div>
-                        <div class="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#E8DFD5]">
-                            <p class="text-xs text-[#6E655F]">Pesanan Selesai</p>
-                            <p class="text-2xl font-extrabold text-[#B45309]">{{ $villageStats['completed_orders'] }}</p>
-                            <p class="text-[11px] text-[#6E655F]">Terkirim aman peti kayu</p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Pilar & Informasi Pusat Desa -->
-                <div class="lg:col-span-5 space-y-4">
-                    <div class="p-5 rounded-2xl bg-[#FAF7F2] border border-[#E8DFD5] space-y-3">
-                        <h3 class="font-bold text-sm text-[#26211D]">Keunggulan Sentra Gerabah Desa</h3>
-                        <ul class="space-y-2.5 text-xs text-[#6E655F]">
-                            <li class="flex items-start gap-2.5">
-                                <span class="w-5 h-5 rounded-full bg-[#B85032]/15 text-[#B85032] font-bold flex items-center justify-center shrink-0">✓</span>
-                                <span><strong class="text-[#26211D]">Tanah Liat Alami Pilihan:</strong> Diambil dari sumber lempung lokal berkualitas tinggi, dibakar matang sehingga kuat dan tidak mudah rembes.</span>
-                            </li>
-                            <li class="flex items-start gap-2.5">
-                                <span class="w-5 h-5 rounded-full bg-[#B85032]/15 text-[#B85032] font-bold flex items-center justify-center shrink-0">✓</span>
-                                <span><strong class="text-[#26211D]">Gudang QC &amp; Peti Kayu BUMDes:</strong> Setiap karya dari berbagai dusun dikumpulkan di gudang desa untuk difoto bukti keutuhan dan dipeti kayu sebelum naik ekspedisi.</span>
-                            </li>
-                            <li class="flex items-start gap-2.5">
-                                <span class="w-5 h-5 rounded-full bg-[#B85032]/15 text-[#B85032] font-bold flex items-center justify-center shrink-0">✓</span>
-                                <span><strong class="text-[#26211D]">Pendampingan Pengrajin Senior:</strong> Staf BUMDes membantu pengelolaan digital lapak warga agar seluruh generasi pengrajin bisa menjangkau pasar nasional.</span>
-                            </li>
-                        </ul>
-                    </div>
-
-                    <div class="p-5 rounded-2xl bg-[#FEF3C7]/60 border border-[#B45309]/25 space-y-1.5 text-xs">
-                        <p class="font-bold text-[#B45309] uppercase tracking-wide">Balai &amp; Gudang Pusat BUMDes</p>
-                        <p class="font-semibold text-[#26211D]">Jl. Raya Sentra Gerabah No. 1, Dusun Krajan</p>
-                        <p class="text-[#6E655F]">Jam Operasional Gudang &amp; Layanan Pengunjung: Senin – Sabtu, 08.00 – 16.00 WIB</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Daftar Sanggar & Dusun Pengrajin -->
-            @if ($stores->isNotEmpty())
-                <div class="mt-8 pt-6 border-t border-[#E8DFD5]">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                        <div>
-                            <h3 class="font-bold text-base text-[#26211D]">Sanggar &amp; Dusun Pengrajin Terverifikasi</h3>
-                            <p class="text-xs text-[#6E655F]">Kenali langsung pengrajin lokal yang berkarya di balik setiap gerabah.</p>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        @foreach ($stores as $st)
-                            <div class="p-4 rounded-2xl bg-[#FAF7F2] border border-[#E8DFD5] flex flex-col justify-between gap-3">
-                                <div class="space-y-1.5">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <h4 class="font-bold text-sm text-[#26211D]">{{ $st->name }}</h4>
-                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#EBF5EE] text-[#2E6F40]">
-                                            Mitra BUMDes
-                                        </span>
-                                    </div>
-                                    <p class="text-[11px] font-medium text-[#B85032]">{{ $st->hamlet_address }}</p>
-                                    @if ($st->craftsman_bio)
-                                        <p class="text-xs text-[#6E655F] leading-relaxed">{{ $st->craftsman_bio }}</p>
-                                    @endif
-                                </div>
-                                <div>
-                                    <a href="{{ route('store.show', $st->slug) }}" class="inline-flex items-center gap-1 text-xs font-semibold text-[#B85032] hover:underline">
-                                        Kunjungi Profil &amp; Katalog {{ $st->name }} &rarr;
-                                    </a>
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-            @endif
-        </div>
     </section>
 </x-kriyadesa-layout>

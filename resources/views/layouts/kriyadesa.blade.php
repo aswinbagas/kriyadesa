@@ -11,6 +11,8 @@
 <body class="min-h-screen flex flex-col bg-[#FAF7F2] text-[#26211D] antialiased">
     @php
         $user = auth()->user();
+        $headerCategories = \App\Models\Category::orderBy('name')->get();
+        $headerStores = \App\Models\Store::where('status', 'active')->orderBy('name')->get();
         $cartCount = $user ? \App\Models\CartItem::where('user_id', $user->id)->sum('quantity') : 0;
         $hasSellerAccess = $user && (
             $user->role === 'seller' ||
@@ -18,43 +20,39 @@
         );
     @endphp
 
-    <!-- Navbar -->
+    <!-- Marketplace Header -->
     <header class="sticky top-0 z-40 bg-white border-b border-[#E8DFD5]">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16 gap-4" x-data="{ mobileOpen: false }">
+            <div class="flex items-center h-[68px] gap-3 sm:gap-5">
                 <!-- Brand -->
-                <div class="flex items-center gap-6">
-                    <a href="{{ route('home') }}" class="flex items-center gap-2.5 shrink-0">
-                        <img src="{{ asset('images/logo-mark.jpeg') }}" alt="Logo KriyaDesa" width="40" height="40" class="w-10 h-10 shrink-0 rounded-xl object-cover border border-[#E8DFD5] shadow-sm">
-                        <div class="leading-tight">
-                            <span class="block font-bold text-lg tracking-tight text-[#26211D]">KriyaDesa</span>
-                            <span class="block text-[11px] text-[#6E655F] font-medium">Sentra Gerabah BUMDes</span>
-                        </div>
-                    </a>
+                <a href="{{ route('home') }}" class="flex items-center gap-2.5 shrink-0">
+                    <img src="{{ asset('images/logo-mark.jpeg') }}" alt="Logo KriyaDesa" width="40" height="40" class="w-10 h-10 shrink-0 rounded-xl object-cover border border-[#E8DFD5] shadow-sm">
+                    <div class="leading-tight hidden sm:block">
+                        <span class="block font-bold text-lg tracking-tight text-[#26211D]">KriyaDesa</span>
+                        <span class="block text-[11px] text-[#6E655F] font-medium">Sentra Gerabah BUMDes</span>
+                    </div>
+                </a>
 
-                    <nav class="hidden md:flex items-center gap-5 text-sm font-medium">
-                        <a href="{{ route('home') }}" class="{{ request()->routeIs('home') ? 'text-[#B85032] font-semibold' : 'text-[#6E655F] hover:text-[#26211D]' }}">
-                            Katalog Gerabah
-                        </a>
-                        <a href="{{ route('home') }}#profil-desa" class="text-[#6E655F] hover:text-[#26211D]">
-                            Profil Desa
-                        </a>
-                        @auth
-                            <a href="{{ route('buyer.orders.index') }}" class="{{ request()->routeIs('buyer.orders.*') ? 'text-[#B85032] font-semibold' : 'text-[#6E655F] hover:text-[#26211D]' }}">
-                                Pesanan Saya
-                            </a>
-                            @if ($hasSellerAccess)
-                                <a href="{{ route('seller.dashboard') }}" class="{{ request()->routeIs('seller.*') ? 'text-[#B85032] font-semibold' : 'text-[#6E655F] hover:text-[#26211D]' }}">
-                                    Seller Center
-                                </a>
-                            @endif
-                        @endauth
-                    </nav>
-                </div>
+                <!-- Primary discovery action -->
+                <form method="GET" action="{{ route('home') }}#katalog" class="flex flex-1 min-w-0">
+                    @foreach (request()->except(['page', 'q']) as $key => $value)
+                        @if (is_scalar($value))
+                            <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+                        @endif
+                    @endforeach
+                    <label for="header-search" class="sr-only">Cari produk KriyaDesa</label>
+                    <div class="relative flex-1 min-w-0">
+                        <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 text-[#9A8F87]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m21 21-4.35-4.35m1.35-5.65a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z" />
+                        </svg>
+                        <input id="header-search" type="search" name="q" value="{{ request('q') }}" placeholder="Cari guci, pot terakota, kendi, atau lapak pengrajin"
+                            class="w-full h-10 sm:h-11 pl-9 sm:pl-11 pr-3 sm:pr-4 rounded-xl border-[#E8DFD5] bg-[#FAF7F2] text-xs sm:text-sm placeholder:text-[#9A8F87] focus:border-[#B85032] focus:bg-white focus:ring-[#B85032]" aria-label="Cari produk KriyaDesa">
+                    </div>
+                </form>
 
                 <!-- Right Actions -->
-                <div class="flex items-center gap-3">
-                    <a href="{{ route('cart.index') }}" aria-label="Keranjang" title="Keranjang" class="relative inline-flex items-center justify-center w-10 h-10 rounded-xl border border-[#E8DFD5] bg-[#FAF7F2] hover:bg-[#F3ECE2] text-[#26211D] transition">
+                <div class="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+                    <a href="{{ route('cart.index') }}" aria-label="Keranjang" title="Keranjang" class="relative inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-xl border border-[#E8DFD5] bg-[#FAF7F2] hover:bg-[#F3ECE2] text-[#26211D] transition">
                         <svg class="w-5 h-5 text-[#B85032]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
                         </svg>
@@ -110,33 +108,122 @@
                             </div>
                         </div>
                     @else
-                        <a href="{{ route('login') }}" class="px-3.5 py-2 rounded-xl text-sm font-medium text-[#26211D] hover:bg-[#FAF7F2]">Masuk</a>
-                        <a href="{{ route('register') }}" class="px-4 py-2 rounded-xl bg-[#B85032] hover:bg-[#963D24] text-white text-sm font-semibold transition">Daftar</a>
+                        <a href="{{ route('login') }}" class="hidden sm:inline-flex px-3.5 py-2 rounded-xl text-sm font-medium text-[#26211D] hover:bg-[#FAF7F2]">Masuk</a>
+                        <a href="{{ route('register') }}" class="hidden sm:inline-flex px-4 py-2 rounded-xl bg-[#B85032] hover:bg-[#963D24] text-white text-sm font-semibold transition">Daftar</a>
+                        <div class="relative sm:hidden" x-data="{ open: false }">
+                            <button @click="open = !open" type="button" aria-label="Menu akun" class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DFD5] bg-[#B85032]/10 text-[#B85032] transition hover:ring-2 hover:ring-[#B85032]/30">
+                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.75 6.75a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.5 20.118a7.5 7.5 0 0 1 15 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.5-1.632Z" /></svg>
+                            </button>
+                            <div x-show="open" @click.away="open = false" x-cloak class="absolute right-0 z-50 mt-2 w-40 overflow-hidden rounded-xl border border-[#E8DFD5] bg-white py-1.5 shadow-lg">
+                                <a href="{{ route('login') }}" class="block px-4 py-2 text-sm font-medium text-[#26211D] hover:bg-[#FAF7F2]">Masuk</a>
+                                <a href="{{ route('register') }}" class="block px-4 py-2 text-sm font-medium text-[#B85032] hover:bg-[#FAF7F2]">Daftar</a>
+                            </div>
+                        </div>
                     @endauth
-
-                    <button @click="mobileOpen = !mobileOpen" type="button" class="md:hidden p-2 rounded-lg border border-[#E8DFD5] text-[#26211D]">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
-                        </svg>
-                    </button>
                 </div>
             </div>
 
-            <!-- Mobile Nav -->
-            <div x-show="false" id="mobile-nav" class="md:hidden"></div>
+        </div>
+
+        <!-- Mobile catalog filters -->
+        <form method="GET" action="{{ route('home') }}#katalog" class="md:hidden border-t border-[#E8DFD5] px-4 py-2 overflow-x-auto">
+            @foreach (request()->except(['page', 'category', 'store', 'availability']) as $key => $value)
+                @if (is_scalar($value))
+                    <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+                @endif
+            @endforeach
+            <div class="flex min-w-max items-center gap-2">
+                <label class="sr-only" for="mobile-category">Kategori</label>
+                <select id="mobile-category" name="category" onchange="this.form.submit()" class="h-9 rounded-lg border-[#E8DFD5] bg-[#FAF7F2] py-0 pl-2 pr-7 text-xs font-semibold text-[#26211D] focus:border-[#B85032] focus:ring-[#B85032]">
+                    <option value="">Kategori</option>
+                    @foreach ($headerCategories as $category)
+                        <option value="{{ $category->slug }}" @selected(request('category') === $category->slug)>{{ $category->name }}</option>
+                    @endforeach
+                </select>
+                <label class="sr-only" for="mobile-availability">Ketersediaan</label>
+                <select id="mobile-availability" name="availability" onchange="this.form.submit()" class="h-9 rounded-lg border-[#E8DFD5] bg-[#FAF7F2] py-0 pl-2 pr-7 text-xs font-semibold text-[#26211D] focus:border-[#B85032] focus:ring-[#B85032]">
+                    <option value="">Ketersediaan</option>
+                    <option value="ready_stock" @selected(request('availability') === 'ready_stock')>Ready Stock</option>
+                    <option value="pre_order" @selected(request('availability') === 'pre_order')>Pre-Order</option>
+                </select>
+                <label class="sr-only" for="mobile-store">Lapak Pengrajin</label>
+                <select id="mobile-store" name="store" onchange="this.form.submit()" class="h-9 rounded-lg border-[#E8DFD5] bg-[#FAF7F2] py-0 pl-2 pr-7 text-xs font-semibold text-[#26211D] focus:border-[#B85032] focus:ring-[#B85032]">
+                    <option value="">Lapak Pengrajin</option>
+                    @foreach ($headerStores as $store)
+                        <option value="{{ $store->slug }}" @selected(request('store') === $store->slug)>{{ $store->name }}</option>
+                    @endforeach
+                </select>
+                @if (request()->anyFilled(['q', 'category', 'availability', 'store', 'sort']))
+                    <a href="{{ route('home') }}#katalog" class="inline-flex h-9 items-center rounded-lg px-2.5 text-xs font-bold text-[#B85032] hover:bg-[#FCE9D9]">Reset</a>
+                @endif
+            </div>
+        </form>
+
+        <div class="hidden md:block border-t border-[#E8DFD5]">
+            <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-11 flex items-center gap-2 text-sm font-medium" aria-label="Filter katalog">
+                @php
+                    $activeCategory = $headerCategories->firstWhere('slug', request('category'));
+                    $activeStore = $headerStores->firstWhere('slug', request('store'));
+                    $availabilityLabels = ['ready_stock' => 'Ready Stock', 'pre_order' => 'Pre-Order'];
+                @endphp
+
+                <div class="relative group">
+                    <button type="button" class="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 {{ $activeCategory ? 'bg-[#FCE9D9] text-[#963D24]' : 'text-[#26211D] hover:bg-[#FAF7F2]' }}">
+                        <span class="text-base leading-none">☰</span> {{ $activeCategory?->name ?? 'Semua Kategori' }}
+                    </button>
+                    <div class="invisible absolute left-0 top-full z-50 w-56 pt-1 opacity-0 transition duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+                        <div class="overflow-hidden rounded-xl border border-[#E8DFD5] bg-white py-1.5 shadow-lg">
+                            <a href="{{ route('home', request()->except(['page', 'category'])) }}" class="block px-4 py-2 text-sm {{ !request('category') ? 'bg-[#FAF7F2] font-semibold text-[#B85032]' : 'text-[#26211D] hover:bg-[#FAF7F2]' }}">Semua Produk</a>
+                            @foreach ($headerCategories as $category)
+                                <a href="{{ route('home', array_merge(request()->except(['page', 'category']), ['category' => $category->slug])) }}" class="block px-4 py-2 text-sm {{ request('category') === $category->slug ? 'bg-[#FAF7F2] font-semibold text-[#B85032]' : 'text-[#26211D] hover:bg-[#FAF7F2]' }}">{{ $category->name }}</a>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+
+                <div class="relative group">
+                    <button type="button" class="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 {{ request('availability') ? 'bg-[#FCE9D9] text-[#963D24]' : 'text-[#26211D] hover:bg-[#FAF7F2]' }}">
+                        <span class="text-base leading-none">☰</span> {{ $availabilityLabels[request('availability')] ?? 'Ketersediaan' }}
+                    </button>
+                    <div class="invisible absolute left-0 top-full z-50 w-48 pt-1 opacity-0 transition duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+                        <div class="overflow-hidden rounded-xl border border-[#E8DFD5] bg-white py-1.5 shadow-lg">
+                            <a href="{{ route('home', request()->except(['page', 'availability'])) }}" class="block px-4 py-2 text-sm {{ !request('availability') ? 'bg-[#FAF7F2] font-semibold text-[#B85032]' : 'text-[#26211D] hover:bg-[#FAF7F2]' }}">Semua Status</a>
+                            <a href="{{ route('home', array_merge(request()->except(['page', 'availability']), ['availability' => 'ready_stock'])) }}" class="block px-4 py-2 text-sm {{ request('availability') === 'ready_stock' ? 'bg-[#FAF7F2] font-semibold text-[#B85032]' : 'text-[#26211D] hover:bg-[#FAF7F2]' }}">Ready Stock</a>
+                            <a href="{{ route('home', array_merge(request()->except(['page', 'availability']), ['availability' => 'pre_order'])) }}" class="block px-4 py-2 text-sm {{ request('availability') === 'pre_order' ? 'bg-[#FAF7F2] font-semibold text-[#B85032]' : 'text-[#26211D] hover:bg-[#FAF7F2]' }}">Pre-Order</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="relative group">
+                    <button type="button" class="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 {{ $activeStore ? 'bg-[#FCE9D9] text-[#963D24]' : 'text-[#26211D] hover:bg-[#FAF7F2]' }}">
+                        <span class="text-base leading-none">☰</span> {{ $activeStore?->name ?? 'Lapak Pengrajin' }}
+                    </button>
+                    <div class="invisible absolute left-0 top-full z-50 w-72 pt-1 opacity-0 transition duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+                        <div class="overflow-hidden rounded-xl border border-[#E8DFD5] bg-white shadow-lg">
+                            <div class="max-h-80 overflow-y-auto py-1.5">
+                                @foreach ($headerStores as $store)
+                                    <div class="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-[#FAF7F2]">
+                                        <a href="{{ route('store.show', $store->slug) }}" class="min-w-0 truncate text-sm font-semibold text-[#26211D] hover:text-[#B85032]">{{ $store->name }}</a>
+                                        <div class="flex shrink-0 items-center gap-3 text-xs font-semibold">
+                                            <a href="{{ route('store.show', $store->slug) }}" class="text-[#B85032] hover:underline">Profil</a>
+                                            <a href="{{ route('home', array_merge(request()->except(['page', 'store']), ['store' => $store->slug])) }}" class="text-[#2E6F40] hover:underline">Produk</a>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                            @if (request('store'))
+                                <a href="{{ route('home', request()->except(['page', 'store'])) }}" class="block border-t border-[#E8DFD5] px-4 py-2.5 text-xs font-semibold text-[#6E655F] hover:bg-[#FAF7F2]">Tampilkan semua lapak</a>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+
+                @if (request()->anyFilled(['q', 'category', 'availability', 'store', 'sort']))
+                    <a href="{{ route('home') }}" class="ml-1 rounded-lg px-3 py-2 text-sm font-semibold text-[#B85032] hover:bg-[#FCE9D9]">Reset Filter</a>
+                @endif
+            </nav>
         </div>
     </header>
-
-    <!-- Mobile Quick Bar -->
-    @auth
-        <div class="md:hidden bg-white border-b border-[#E8DFD5] px-4 py-2 flex items-center gap-3 overflow-x-auto text-xs font-medium whitespace-nowrap">
-            <a href="{{ route('home') }}" class="px-2.5 py-1 rounded-lg bg-[#FAF7F2] text-[#26211D]">Katalog</a>
-            <a href="{{ route('buyer.orders.index') }}" class="px-2.5 py-1 rounded-lg bg-[#FAF7F2] text-[#26211D]">Pesanan</a>
-            @if ($hasSellerAccess)
-                <a href="{{ route('seller.dashboard') }}" class="px-2.5 py-1 rounded-lg bg-[#FAF7F2] text-[#B85032]">Seller Center</a>
-            @endif
-        </div>
-    @endauth
 
     <!-- Flash Alerts -->
     <div class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 mt-4 space-y-2">
