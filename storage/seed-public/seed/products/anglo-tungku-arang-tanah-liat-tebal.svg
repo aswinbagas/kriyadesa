@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAF7F2"/>
+      <stop offset="100%" stop-color="#EFE5D8"/>
+    </linearGradient>
+    <linearGradient id="terakota" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#D16B4B"/>
+      <stop offset="55%" stop-color="#B85032"/>
+      <stop offset="100%" stop-color="#8A341C"/>
+    </linearGradient>
+    <linearGradient id="darkclay" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6B5F57"/>
+      <stop offset="100%" stop-color="#352E2A"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#bg)"/>
+  <circle cx="200" cy="195" r="140" fill="#FFFFFF" opacity="0.55"/>
+  
+                <ellipse cx="200" cy="320" rx="76" ry="13" fill="#D9CFC3"/>
+                <path d="M126 160 L274 160 L256 312 L144 312 Z" fill="url(#darkclay)"/>
+                <ellipse cx="200" cy="160" rx="74" ry="14" fill="#4A3F39"/>
+                <rect x="172" y="226" width="56" height="58" rx="10" fill="#26211D"/>
+                <circle cx="152" cy="195" r="7" fill="#B85032"/>
+                <circle cx="248" cy="195" r="7" fill="#B85032"/>
+            
+  <text x="200" y="372" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="600" fill="#6E655F">Anglo Tungku Arang Tanah Liat Teba...</text>
+</svg>

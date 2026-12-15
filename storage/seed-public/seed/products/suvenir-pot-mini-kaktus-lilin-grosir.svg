@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAF7F2"/>
+      <stop offset="100%" stop-color="#EFE5D8"/>
+    </linearGradient>
+    <linearGradient id="terakota" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#D16B4B"/>
+      <stop offset="55%" stop-color="#B85032"/>
+      <stop offset="100%" stop-color="#8A341C"/>
+    </linearGradient>
+    <linearGradient id="darkclay" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6B5F57"/>
+      <stop offset="100%" stop-color="#352E2A"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#bg)"/>
+  <circle cx="200" cy="195" r="140" fill="#FFFFFF" opacity="0.55"/>
+  
+                <ellipse cx="145" cy="296" rx="42" ry="10" fill="#D9CFC3"/>
+                <ellipse cx="248" cy="296" rx="42" ry="10" fill="#D9CFC3"/>
+                <path d="M108 188 L182 188 L170 292 L120 292 Z" fill="url(#terakota)"/>
+                <rect x="102" y="176" width="86" height="16" rx="5" fill="#963D24"/>
+                <path d="M210 188 L284 188 L272 292 L222 292 Z" fill="url(#terakota)"/>
+                <rect x="204" y="176" width="86" height="16" rx="5" fill="#963D24"/>
+            
+  <text x="200" y="372" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="600" fill="#6E655F">Suvenir Pot Mini Kaktus &amp; Lilin (G...</text>
+</svg>

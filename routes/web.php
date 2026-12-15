@@ -17,6 +17,59 @@ use App\Http\Controllers\Seller\ProductController as SellerProductController;
 use App\Http\Controllers\Seller\StoreSettingController;
 use App\Http\Controllers\Webhook\DuitkuCallbackController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
+
+// Public Storage Fallback (Railway Volume & SVG/Media MIME types)
+Route::get('/storage/{path}', function (string $path) {
+    $normalized = ltrim(str_replace('\\', '/', $path), '/');
+    if ($normalized === '') {
+        abort(404);
+    }
+
+    foreach (explode('/', $normalized) as $segment) {
+        if ($segment === '' || $segment === '.' || $segment === '..' || str_starts_with($segment, '.')) {
+            abort(404);
+        }
+    }
+
+    $disk = Storage::disk('public');
+
+    if (! $disk->exists($normalized)) {
+        $seedPath = storage_path('seed-public/' . $normalized);
+        if (! is_file($seedPath)) {
+            abort(404);
+        }
+
+        $dir = dirname($normalized);
+        if ($dir !== '.' && $dir !== '') {
+            $disk->makeDirectory($dir);
+        }
+        $disk->put($normalized, (string) file_get_contents($seedPath));
+    }
+
+    $fullPath = $disk->path($normalized);
+    $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
+    $mimeTypes = [
+        'svg' => 'image/svg+xml',
+        'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'gif' => 'image/gif',
+        'webp' => 'image/webp',
+        'mp4' => 'video/mp4',
+        'webm' => 'video/webm',
+    ];
+
+    $headers = [
+        'Cache-Control' => 'public, max-age=86400',
+    ];
+
+    if (isset($mimeTypes[$ext])) {
+        $headers['Content-Type'] = $mimeTypes[$ext];
+    }
+
+    return response()->file($fullPath, $headers);
+})->where('path', '.*')->name('storage.serve');
 
 // Public Buyer Marketplace Routes
 Route::get('/', [HomeController::class, 'index'])->name('home');

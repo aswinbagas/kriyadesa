@@ -136,7 +136,7 @@
                         <form method="POST" action="{{ route('payment.check', $parentOrder->invoice_number) }}">
                             @csrf
                             <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-[#B85032] hover:bg-[#9E4228] text-white font-semibold text-xs transition">
-                                Sudah Bayar? Cek Status Pembayaran ke Duitku
+                                Cek Status Pembayaran
                             </button>
                         </form>
                     </div>
