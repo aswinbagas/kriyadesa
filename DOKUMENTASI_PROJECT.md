@@ -1,6 +1,6 @@
-# Dokumentasi Struktur Project — KriyaDesa
+# KriyaDesa — Dokumentasi Project (Marketplace Gerabah BUMDes)
 
-Dokumentasi ini disusun sebagai panduan lengkap untuk memahami arsitektur, struktur folder, alur kode, skema database, routing, hingga sub-project pendukung yang ada di dalam repository **KriyaDesa (Marketplace Gerabah BUMDes)**.
+Dokumentasi ini disusun sebagai panduan lengkap untuk memahami arsitektur, struktur folder, alur kode, skema database, routing, dan cara menjalankan repository **KriyaDesa (Sentra Gerabah BUMDes)**.
 
 ---
 
@@ -15,11 +15,9 @@ Dokumentasi ini disusun sebagai panduan lengkap untuk memahami arsitektur, struk
 | **Autentikasi** | Laravel Breeze (session-based auth) + Custom RBAC Middleware |
 | **Frontend** | Laravel Blade + Tailwind CSS + Alpine.js (`resources/js/app.js`) |
 | **QRIS Renderer** | Library `qrcode` (`window.QRCode`) untuk merender QR string langsung di browser |
-| **Payment Gateway** | Duitku API v2 Inquiry (Direct QRIS + Webhook Callback) |
+| **Payment Gateway** | Duitku API v2 Inquiry & Transaction Status (Direct QRIS + Webhook Callback) |
 | **Database** | MySQL / MariaDB / SQLite (sesuai konfigurasi `.env`) |
-| **Storage Aset** | Disk `public` (`storage/app/public` -> `public/storage`) |
-| **Testing** | PHPUnit 11 (`tests/Feature/KriyaDesaFlowTest.php`) |
-| **Sub-Project Video** | Remotion + React 19 (`video-bumper/`) untuk membuat video bumper promosi |
+| **Storage Aset** | Disk `public` (`storage/app/public` -> `/storage/{path}` fallback + `storage/seed-public/`) |
 
 ---
 
@@ -27,27 +25,27 @@ Dokumentasi ini disusun sebagai panduan lengkap untuk memahami arsitektur, struk
 
 ```text
 Project Akhir/
-├── app/                              # Inti logika aplikasi Laravel (Controllers, Models, Services, Middleware)
+├── app/                              # Inti logika aplikasi Laravel (Controllers, Models, Services, Middleware, Support)
 ├── bootstrap/
-│   └── app.php                       # Registrasi routing, alias middleware ('role', 'store.access'), pengecualian CSRF webhook
+│   └── app.php                       # Registrasi routing, trustProxies, alias middleware ('role', 'store.access'), pengecualian CSRF webhook
 ├── config/
 │   └── services.php                  # Konfigurasi Duitku & persentase komisi platform (PLATFORM_FEE_PERCENT)
 ├── database/
-│   ├── migrations/                   # Definisi skema 15 tabel database + tabel bawaan Laravel
+│   ├── migrations/                   # Definisi skema 15 tabel domain + tabel bawaan Laravel
 │   └── seeders/DatabaseSeeder.php    # Generator akun uji tiap role, lapak, kategori, 10 produk & gambar SVG
-├── public/                           # Document root web server (index.php, build/, storage symlink)
+├── public/                           # Document root web server (index.php, build/, images/, favicon.ico)
 ├── resources/
 │   ├── css/app.css                   # Entrypoint Tailwind CSS
-│   ├── js/app.js                     # Inisialisasi Alpine.js & QRCode
+│   ├── js/app.js                     # Inisialisasi Alpine.js (gallery sorter, tier pricing) & QRCode
 │   └── views/                        # Seluruh tampilan Blade (Buyer, Seller, Admin/Gudang, Auth, Layouts)
 ├── routes/
-│   ├── web.php                       # Rute utama aplikasi (Buyer, Seller, Warehouse, Admin, Webhook)
+│   ├── web.php                       # Rute utama aplikasi (Storage fallback, Buyer, Seller, Warehouse, Admin, Webhook)
 │   ├── auth.php                      # Rute autentikasi Breeze (login, register, reset password, dll.)
 │   └── console.php                   # Rute command Artisan
-├── storage/                          # File unggahan (foto produk, QC gudang, video unboxing, bukti transfer) & log
-├── tests/
-│   └── Feature/KriyaDesaFlowTest.php # Pengujian end-to-end seluruh alur bisnis KriyaDesa
-├── video-bumper/                     # Sub-project terpisah berbasis Remotion untuk render video promo MP4
+├── storage/
+│   └── seed-public/                  # Aset seed awal untuk sinkronisasi otomatis ke storage publik (termasuk Railway Volume)
+├── DOKUMENTASI_PROJECT.md            # Dokumentasi arsitektur & alur project
+├── README.md                         # Panduan utama repository
 ├── master_spesifikasi_aplikasi_kriyadesa_spec.md  # Dokumen spesifikasi bisnis awal (SPEC)
 ├── composer.json                     # Dependensi PHP & script `composer dev`
 ├── package.json                      # Dependensi frontend Laravel (Vite, Tailwind, Alpine.js, qrcode)
@@ -58,16 +56,18 @@ Project Akhir/
 
 ## 3. Arsitektur Backend (`app/`)
 
-Secara struktur, aplikasi memisahkan tanggung jawab menjadi **4 lapisan utama**: **Middleware**, **Controllers**, **Services**, dan **Models**.
+Secara struktur, aplikasi memisahkan tanggung jawab menjadi **5 lapisan utama**: **Middleware**, **Controllers**, **Services**, **Support/Commands**, dan **Models**.
 
 ```text
 app/
+├── Console/Commands/
+│   └── SyncPublicStorage.php         # Artisan `kriyadesa:sync-public-storage` untuk sinkronisasi aset awal ke disk public
 ├── Http/
 │   ├── Controllers/
 │   │   ├── Auth/                     # Controller autentikasi bawaan Laravel Breeze
 │   │   ├── Buyer/                    # Katalog, detail produk, keranjang, checkout, QRIS, pesanan pembeli
-│   │   ├── Seller/                   # Dashboard lapak, CRUD produk, pesanan masuk, pengaturan lapak
-│   │   ├── Admin/                    # Gudang QC, pencairan dana, moderasi komplain, verifikasi lapak & operator
+│   │   ├── Seller/                   # Dashboard lapak, CRUD produk, pesanan masuk (+ tolak pesanan), pengaturan lapak
+│   │   ├── Admin/                    # Gudang QC (eksekusi staff & pengawasan admin), pencairan dana, komplain, verifikasi lapak
 │   │   ├── Webhook/                  # Endpoint penerima callback pelunasan dari Duitku
 │   │   └── ProfileController.php     # Edit profil & hapus akun pengguna
 │   ├── Middleware/
@@ -75,11 +75,13 @@ app/
 │   │   └── EnsureStoreAccess.php     # Alias 'store.access': akses pemilik lapak ATAU operator pendamping
 │   └── Requests/                     # Form Request validasi auth & profil
 ├── Models/                           # 15 Model Eloquent + relasi & helper atribut
-├── Providers/AppServiceProvider.php  # Service provider aplikasi
+├── Providers/AppServiceProvider.php  # Sinkronisasi otomatis PublicStorageSync saat runtime web
 ├── Services/
 │   ├── ShippingCalcService.php       # Perhitungan peti kayu, berat volumetrik, dan tarif kurir
 │   ├── CheckoutSplitService.php      # Pemecahan 1 checkout menjadi N sub-order per lapak + komisi
-│   └── DuitkuService.php             # Inquiry Direct QRIS, verifikasi callback, pelunasan & potong stok atomik
+│   └── DuitkuService.php             # Inquiry Direct QRIS, cek status transaksi, verifikasi callback, pelunasan & potong stok atomik
+├── Support/
+│   └── PublicStorageSync.php         # Helper penyalinan aset `storage/seed-public/` & symlink `public/storage`
 └── View/Components/                  # AppLayout & GuestLayout (komponen kelas Breeze)
 ```
 
@@ -90,8 +92,8 @@ app/
    - 4 role pada kolom `users.role`:
      - `buyer`: Pembeli umum.
      - `seller`: Pengrajin / pemilik lapak.
-     - `warehouse_staff`: Staf gudang BUMDes (QC fisik, packing kayu, input resi).
-     - `admin_bumdes`: Super Admin & Bendahara BUMDes.
+     - `warehouse_staff`: Staf gudang BUMDes (eksekutor QC fisik, upload foto QC, packing kayu, input resi, serta pengembalian barang cacat ke pengrajin).
+     - `admin_bumdes`: Super Admin & Bendahara BUMDes (pengawas QC dengan hak **Tolak QC**, pencairan dana lapak, moderasi komplain, serta verifikasi & penugasan operator lapak).
 
 2. **`EnsureStoreAccess` (`store.access` / `store.access:products` / `store.access:orders`)** — `app/Http/Middleware/EnsureStoreAccess.php`
    - Mengatur fitur **Co-Managed Storefront (Operator Pendamping)**:
@@ -104,8 +106,6 @@ app/
 ---
 
 ### 3.2. Service Layer (`app/Services/`)
-
-Memisahkan logika bisnis kompleks dari controller agar mudah diuji dan dirawat:
 
 #### A. `ShippingCalcService.php`
 Menangani seluruh perhitungan logistik gerabah dari titik asal tunggal (Gudang BUMDes):
@@ -132,7 +132,8 @@ Menangani preview checkout dan pembuatan order multi-lapak:
 #### C. `DuitkuService.php`
 Menangani siklus hidup pembayaran Direct QRIS:
 - **`createQrisInquiry()`**: Mengirim request ke Duitku v2 Inquiry (`sandbox` / `production`) menggunakan signature `md5($merchantCode . $merchantOrderId . $paymentAmount . $apiKey)`. Jika kredensial `.env` masih placeholder (`DS00000` / `sandbox_api_key`) atau jaringan gagal, sistem otomatis membuat **fallback QRIS payload lokal** (`DK-SIM-...`) agar demo tetap berjalan lancar, lalu menyimpannya ke tabel `payments`.
-- **`verifyCallbackSignature()`**: Memvalidasi kesesuaian `merchantCode` dan `md5($merchantCode . $amount . $merchantOrderId . $apiKey)` dengan `hash_equals()`.
+- **`checkTransactionStatus()`**: Melakukan sinkronisasi manual status pembayaran ke endpoint `transactionStatus` Duitku jika callback tertunda.
+- **`verifyCallbackSignature()`**: Memvalidasi signature callback Duitku (MD5 maupun HMAC-SHA256 V1) secara aman dengan `hash_equals()`.
 - **`settlePaidOrder()`**: Berjalan secara atomik (`DB::transaction` + `lockForUpdate()`):
   - Mengubah `payments.result_code = '00'` & `paid_at = now()`.
   - Mengubah `parent_orders.payment_status = 'paid'`.
@@ -145,18 +146,18 @@ Menangani siklus hidup pembayaran Direct QRIS:
 
 | Namespace | Controller | Tanggung Jawab Utama |
 | :--- | :--- | :--- |
-| **Buyer** | `HomeController` | Katalog produk lintas lapak, pencarian, filter (kategori, ketersediaan, finishing, lapak), statistik desa, dan profil publik lapak (`/lapak/{slug}`). |
+| **Buyer** | `HomeController` | Katalog produk lintas lapak, pencarian, filter (kategori, ketersediaan, lapak), carousel informasi, dan profil publik lapak (`/lapak/{slug}`). |
 | **Buyer** | `ProductDetailController` | Halaman detail produk (`/produk/{slug}`), tabel harga grosir, ulasan pembeli, dan produk terkait. |
 | **Buyer** | `CartController` | Menampilkan keranjang dikelompokkan per lapak, tambah item, ubah jumlah/opsi peti kayu/catatan, dan hapus item. |
 | **Buyer** | `CheckoutController` | Halaman checkout, tambah alamat pengiriman, endpoint JSON `/checkout/preview` untuk hitung ulang ongkir dinamis, dan proses checkout. |
-| **Buyer** | `PaymentController` | Menampilkan halaman Direct QRIS (`/orders/{invoice}/pay`), endpoint polling JSON `/status`, dan tombol simulasi pelunasan lokal (`local`/`testing`). |
-| **Buyer** | `OrderController` | Daftar pesanan pembeli (`ParentOrder` + `SubOrder`), detail sub-order, konfirmasi barang diterima (`shipped` -> `completed`), pengajuan komplain pecah + upload video unboxing (`disputed`), dan kirim ulasan bergambar. |
+| **Buyer** | `PaymentController` | Menampilkan halaman Direct QRIS (`/orders/{invoice}/pay`), endpoint polling JSON `/status`, sinkronisasi status manual (`check-status`), dan tombol simulasi pelunasan lokal (`local`/`testing`). |
+| **Buyer** | `OrderController` | Daftar pesanan pembeli (`ParentOrder` + `SubOrder`), detail sub-order (termasuk alasan pembatalan lapak jika ditolak), konfirmasi barang diterima (`shipped` -> `completed`), pengajuan komplain pecah + upload video unboxing (`disputed`), dan kirim ulasan bergambar. |
 | **Seller** | `DashboardController` | Ringkasan jumlah produk, pesanan menunggu/produksi, rekap dana (`held`, `ready_to_payout`, `paid_out`), serta riwayat pencairan. |
-| **Seller** | `ProductController` | CRUD produk gerabah (dimensi PxLxT, berat, tipe `ready_stock`/`pre_order`, konfigurasi peti kayu, upload multi-gambar, dan harga grosir bertingkat). |
-| **Seller** | `OrderController` | Daftar pesanan masuk lapak, terima pesanan (`paid_waiting_seller` -> `in_production`), dan setor barang ke Gudang BUMDes (`in_production` -> `at_warehouse_packing`). |
+| **Seller** | `ProductController` | CRUD produk gerabah (dimensi PxLxT, berat, tipe `ready_stock`/`pre_order`, konfigurasi peti kayu, upload & pengurutan drag-and-drop multi-gambar, serta harga grosir bertingkat). |
+| **Seller** | `OrderController` | Daftar pesanan masuk lapak, terima pesanan (`paid_waiting_seller` -> `in_production`), **tolak pesanan** (`paid_waiting_seller` -> `cancelled` + `refunded` + pemulihan stok otomatis), serta setor/setor ulang barang ke Gudang BUMDes (`in_production` -> `at_warehouse_packing`). |
 | **Seller** | `StoreSettingController` | Pengaturan profil lapak, logo, bio, dan rekening bank. **Jika diakses operator (`$isStoreOperator === true`), field rekening bank diabaikan di server & `readonly` di form.** |
-| **Admin** | `WarehouseQcController` | Antrean barang masuk gudang (`at_warehouse_packing`), upload foto bukti QC sebelum dipeti kayu, serta input nomor resi ekspedisi (`shipped`). |
-| **Admin** | `PayoutController` | Rekap keuangan escrow & komisi BUMDes, filter status pencairan, dan eksekusi pencairan manual (`ready_to_payout` -> `paid_out`) dengan wajib upload bukti transfer/kwitansi. |
+| **Admin** | `WarehouseQcController` | Memisahkan fungsi halaman QC: **Staff Gudang** (`warehouse_staff`) mengunggah foto QC, menginput resi & mengirim (`shipped`), serta mengembalikan barang cacat ke seller (`in_production`); **Admin BUMDes** (`admin_bumdes`) memantau log & petugas gudang secara *read-only* dan memiliki tombol **Tolak QC** (khusus pesanan yang sudah diunggah foto QC-nya) untuk dikembalikan ke Staff Gudang. |
+| **Admin** | `PayoutController` | Rekap keuangan escrow & komisi BUMDes, filter status pencairan (termasuk `refunded`), dan eksekusi pencairan manual (`ready_to_payout` -> `paid_out`) dengan wajib upload bukti transfer/kwitansi. |
 | **Admin** | `DisputeController` | Daftar & detail moderasi komplain (membandingkan foto QC gudang vs video unboxing pembeli secara berdampingan) dan eksekusi resolusi (`full_refund`, `partial_refund`, `replacement`, `rejected`). |
 | **Admin** | `StoreManagementController` | Verifikasi/ubah status lapak (`pending`, `active`, `suspended`) serta penugasan & penghapusan operator pendamping (`store_operators`). |
 | **Webhook** | `DuitkuCallbackController` | Menerima HTTP `POST /api/duitku/callback` dari Duitku, memverifikasi signature, dan memicu `settlePaidOrder()` atau menandai `failed`/`cancelled`. |
@@ -182,7 +183,7 @@ Terdapat **15 tabel domain utama** (ditambah tabel `password_reset_tokens`, `ses
    - `cart_items` (`CartItem`): Item keranjang per pembeli, pilihan `use_wooden_crate`, dan `buyer_note`.
 4. **Transaksi & Pembayaran**
    - `parent_orders` (`ParentOrder`): Tagihan induk gabungan lintas lapak (`invoice_number`, `shipping_address_snapshot`, `grand_total`, `payment_status`).
-   - `sub_orders` (`SubOrder`): Pesanan pecahan per lapak (`sub_order_number`, kurir, biaya ongkir & peti, perhitungan `platform_fee_amount` & `net_seller_amount`, `status`, data QC & resi gudang, serta status `payout_status` & `payout_proof_url`).
+   - `sub_orders` (`SubOrder`): Pesanan pecahan per lapak (`sub_order_number`, kurir, biaya ongkir & peti, perhitungan `platform_fee_amount` & `net_seller_amount`, `status`, `tracking_number`, `warehouse_qc_photo_url`, `warehouse_staff_id`, `qc_rejection_reason`, `qc_rejected_at`, `qc_rejected_by`, `warehouse_return_reason`, `cancellation_reason`, serta `payout_status` & `payout_proof_url`).
    - `order_items` (`OrderItem`): Detail barang yang dibeli dengan *snapshot* harga dan biaya peti pada saat checkout.
    - `payments` (`Payment`): Data transaksi Duitku QRIS (`duitku_reference`, `qr_string`, `result_code`, `raw_callback_payload`, `expires_at`, `paid_at`).
 5. **Komplain & Ulasan**
@@ -206,12 +207,13 @@ User (buyer) ──< UserAddress
 
 ## 5. Peta Routing (`routes/web.php` & `bootstrap/app.php`)
 
-### A. Publik (Tanpa Login)
+### A. Publik & Storage Fallback (Tanpa Login)
 | Method & URL | Name | Tujuan |
 | :--- | :--- | :--- |
 | `GET /` | `home` | Halaman utama & katalog gerabah |
 | `GET /lapak/{slug}` | `store.show` | Profil publik sanggar / lapak pengrajin |
 | `GET /produk/{slug}` | `product.show` | Detail produk, grosir, dan ulasan |
+| `GET /storage/{path}` | `storage.serve` | Fallback penyajian media publik (termasuk sinkronisasi `seed-public/` & MIME SVG/video) |
 
 ### B. Webhook Eksternal (Bebas CSRF di `bootstrap/app.php`)
 | Method & URL | Name | Tujuan |
@@ -229,19 +231,24 @@ User (buyer) ──< UserAddress
 - **Profil**: `/profile` (`profile.edit`, `profile.update`, `profile.destroy`)
 - **Keranjang**: `/cart` (`cart.index`, `cart.store`, `cart.update`, `cart.destroy`)
 - **Checkout**: `/checkout`, `/checkout/addresses`, `/checkout/preview` (JSON), `POST /checkout`
-- **Pembayaran QRIS**: `/orders/{invoice_number}/pay`, `/orders/{invoice_number}/status` (JSON polling), `POST /orders/{invoice_number}/simulate-callback` (hanya `local`/`testing`)
+- **Pembayaran QRIS**: `/orders/{invoice_number}/pay`, `/orders/{invoice_number}/status` (JSON polling), `POST /orders/{invoice_number}/check-status`, `POST /orders/{invoice_number}/simulate-callback` (hanya `local`/`testing`)
 - **Pesanan, Komplain & Ulasan**: `/orders`, `/orders/sub/{subOrder}`, `POST .../confirm`, `POST .../dispute`, `POST /orders/items/{orderItem}/review`
 
 ### E. Area Seller Center (`/seller`, `middleware: auth, store.access`)
 - `GET /seller` (`seller.dashboard`)
 - `GET/POST /seller/settings` (`seller.settings.edit`, `seller.settings.update`)
 - **Produk (`store.access:products`)**: Resource CRUD `/seller/products`
-- **Pesanan (`store.access:orders`)**: `/seller/orders`, `POST .../accept`, `POST .../deliver-warehouse`
+- **Pesanan (`store.access:orders`)**: `/seller/orders`, `POST .../accept`, `POST .../reject`, `POST .../deliver-warehouse`
 
-### F. Area Gudang BUMDes (`/warehouse`, `middleware: auth, role:warehouse_staff,admin_bumdes`)
-- `GET /warehouse/qc` (`warehouse.qc.index`)
-- `POST /warehouse/qc/{subOrder}/photo` (`warehouse.qc.photo`)
-- `POST /warehouse/qc/{subOrder}/ship` (`warehouse.qc.ship`)
+### F. Area Gudang BUMDes (`/warehouse`)
+- **Akses bersama (`role:warehouse_staff,admin_bumdes`)**:
+  - `GET /warehouse/qc` (`warehouse.qc.index`) — tampilan menyesuaikan peran (Eksekutor vs Pengawas).
+- **Khusus Staff Gudang (`role:warehouse_staff`)**:
+  - `POST /warehouse/qc/{subOrder}/photo` (`warehouse.qc.photo`) — unggah foto bukti QC fisik.
+  - `POST /warehouse/qc/{subOrder}/ship` (`warehouse.qc.ship`) — input nomor resi & tandai dikirim.
+  - `POST /warehouse/qc/{subOrder}/return-seller` (`warehouse.qc.return-seller`) — kembalikan barang ke Seller (`in_production`) dengan alasan.
+- **Khusus Admin BUMDes (`role:admin_bumdes`)**:
+  - `POST /warehouse/qc/{subOrder}/reject` (`warehouse.qc.reject`) — tolak hasil QC (setelah foto QC diunggah) untuk ditindaklanjuti Staff Gudang.
 
 ### G. Area Admin BUMDes (`/admin`, `middleware: auth, role:admin_bumdes`)
 - **Lapak & Operator**: `GET /admin/stores`, `PATCH .../status`, `POST .../operators`, `DELETE .../operators/{storeOperator}`
@@ -260,17 +267,22 @@ Setiap pembelian multi-lapak menghasilkan 1 `ParentOrder` dan 1 `SubOrder` per l
 [Checkout]
    │  status: unpaid | payout_status: held
    ▼
-[Webhook Duitku '00' / Simulasi Lunas]  ──► Potong stok produk ready_stock
+[Webhook Duitku '00' / Cek Status / Simulasi Lunas] ──► Potong stok produk ready_stock
    │  status: paid_waiting_seller | payout_status: held
-   ▼
-[Seller Terima Pesanan]
-   │  status: in_production | payout_status: held
-   ▼
-[Seller Setor ke Gudang BUMDes]
-   │  status: at_warehouse_packing | payout_status: held
-   ▼
-[Staf Gudang Upload Foto QC & Input Resi]
-   │  status: shipped | payout_status: held
+   ├─────────────────────────────────────────────┐
+   ▼ (Seller Terima Pesanan)                     ▼ (Seller Tolak Pesanan)
+status: in_production                         status: cancelled
+   │                                          payout_status: refunded (+ stok kembali)
+   ▼ (Seller Setor ke Gudang BUMDes)
+status: at_warehouse_packing
+   │
+   ├─► [Staff Gudang Upload Foto QC]
+   │      ├─► (Admin Tolak QC) ──► foto QC di-reset, tetap di at_warehouse_packing
+   │      │                        (Staff Gudang upload ulang QC ATAU kembalikan ke Seller)
+   │      └─► (Staff Gudang Kembalikan ke Seller) ──► kembali ke in_production
+   │
+   ▼ (Staff Gudang Input Resi & Kirim)
+status: shipped | payout_status: held
    ├─────────────────────────────────────────────┐
    ▼ (Buyer klik "Pesanan Diterima")              ▼ (Buyer komplain + video unboxing)
 status: completed                            status: disputed (payout tetap held)
@@ -297,7 +309,7 @@ payout_status: ready_to_payout                   │
 ### 7.1. Layout & Komponen Blade (`resources/views/`)
 - **`layouts/kriyadesa.blade.php`** & **`components/kriyadesa-layout.blade.php`**: Kerangka utama marketplace dengan palet warna **Terakota & Krem Kapur** (`#FAF7F2` background, `#B85032` primary, `#26211D` teks utama, `#E8DFD5` border, `#2E6F40` hijau ready, `#B45309` amber PO/peti kayu).
 - **`components/seller-layout.blade.php`**: Sidebar Seller Center + banner kuning *"Mode Operator BUMDes"* lengkap dengan dropdown pemindah lapak (`switch_store`) jika operator mengelola lebih dari 1 lapak.
-- **`components/admin-layout.blade.php`**: Sidebar panel operasional Gudang QC & Admin BUMDes.
+- **`components/admin-layout.blade.php`**: Sidebar panel operasional Gudang QC (*Gudang QC & Resi* untuk Staff Gudang, *Monitoring QC Gudang* untuk Admin BUMDes) & menu manajemen Admin BUMDes.
 - **Halaman Blade per Domain**:
   - `buyer/`: `home`, `store-profile`, `product-detail`, `cart`, `checkout`, `payment-qris`, `orders`, `order-detail`.
   - `seller/`: `dashboard`, `settings`, `products/index`, `products/form`, `orders/index`.
@@ -305,33 +317,13 @@ payout_status: ready_to_payout                   │
   - `auth/` & `profile/`: Halaman login, registrasi, reset password, dan pengaturan akun.
 
 ### 7.2. JavaScript (`resources/js/app.js`)
-- Memuat **Alpine.js** untuk interaktivitas ringan di sisi klien (seperti kalkulasi ulang preview ongkir di checkout dan *polling* status pembayaran QRIS setiap beberapa detik di halaman `payment-qris.blade.php`).
+- Memuat **Alpine.js** (beserta plugin `@alpinejs/sort` untuk pengurutan galeri foto produk) dan interaktivitas ringan di sisi klien (kalkulasi ulang preview ongkir checkout, toggle form tolak pesanan/pengembalian barang, serta *polling* status pembayaran QRIS).
 - Memuat **`qrcode`** (`window.QRCode`) untuk merender `payments.qr_string` menjadi gambar QR Code secara langsung di browser tanpa bergantung pada layanan eksternal.
 
 ---
 
-## 8. Sub-Project Pendukung: `video-bumper/`
+## 8. Data Uji Bawaan (`database/seeders/DatabaseSeeder.php`)
 
-Di dalam folder `video-bumper/` terdapat project **Node.js terpisah** berbasis **Remotion** (`remotion ^4.0.547`, React 19) yang digunakan untuk membuat video promosi/bumper aplikasi KriyaDesa berdurasi 60 detik (`1800 frames @ 30fps`).
-
-```text
-video-bumper/
-├── package.json              # Script preview (`remotion studio`) & render MP4/GIF
-├── remotion.config.js        # Konfigurasi Remotion
-├── public/                   # Aset logo (`logo.jpeg`, `logo-mark.jpeg`)
-├── out/                      # Hasil render video (`kriyadesa-bumper*.mp4`)
-└── src/
-    ├── index.jsx & Root.jsx  # Entrypoint komposisi Remotion
-    ├── theme.jsx             # Konstanta warna & font (senada dengan tema Terakota KriyaDesa)
-    ├── BumperVideo.jsx       # Timeline utama 6 scene + transisi
-    └── scenes/               # Intro, Scene1Catalog, Scene2Cart, Scene3QRIS, Scene4QC, Outro
-```
-
----
-
-## 9. Pengujian (`tests/`) & Data Seeder (`DatabaseSeeder`)
-
-### 9.1. Data Uji Bawaan (`database/seeders/DatabaseSeeder.php`)
 Menjalankan `php artisan db:seed` akan membuat:
 - **5 Akun Uji** (semua password: `password`):
   - `admin@kriyadesa.test` (`admin_bumdes`)
@@ -342,20 +334,10 @@ Menjalankan `php artisan db:seed` akan membuat:
 - **4 Kategori**: *Pot & Media Tanam*, *Peralatan Dapur*, *Guci & Dekorasi*, *Suvenir & Grosir*.
 - **10 Produk Gerabah** lintas lapak (kombinasi `ready_stock`, `pre_order`, harga grosir bertingkat, dan variasi kapasitas peti kayu) beserta gambar SVG yang otomatis dibuat di `storage/app/public/seed/products/`.
 
-### 9.2. Automated Feature Test (`tests/Feature/KriyaDesaFlowTest.php`)
-Menguji seluruh skenario kritis secara otomatis:
-1. Rendering halaman katalog publik, profil lapak, dan detail produk.
-2. Akurasi `ShippingCalcService` (jumlah peti, berat volumetrik vs aktual, tambahan 1.500g per peti, harga grosir).
-3. Alur penuh *multi-vendor checkout* -> *unpaid* (stok belum terpotong) -> webhook Duitku `00` (stok terpotong) -> proses seller -> QC & resi gudang -> konfirmasi terima pembeli -> payout admin -> ulasan pembeli.
-4. Keamanan **Mode Operator BUMDes** (operator dapat memperbarui bio lapak, tetapi manipulasi rekening bank diabaikan oleh server).
-5. Alur komplain barang pecah dengan upload video unboxing hingga resolusi `full_refund` oleh Admin BUMDes.
-6. Proteksi RBAC antar role.
-
 ---
 
-## 10. Panduan Cepat Menjalankan Project
+## 9. Panduan Cepat Menjalankan Project
 
-### Aplikasi Web Laravel
 ```bash
 # 1. Instal dependensi PHP & JS
 composer install
@@ -365,26 +347,17 @@ npm install
 cp .env.example .env
 php artisan key:generate
 
-# 3. Buat symlink storage publik (wajib untuk gambar produk, QC, video, & bukti transfer)
+# 3. Sinkronkan media publik & buat symlink storage (wajib untuk gambar produk, QC, video, & bukti transfer)
 php artisan storage:link
+php artisan kriyadesa:sync-public-storage
 
 # 4. Jalankan migrasi & seeder data demo
 php artisan migrate --seed
 
-# 5. Jalankan server lokal (Laravel + Vite + Queue + Pail) atau manual
-composer dev
-# atau terpisah:
+# 5. Build aset frontend (atau jalankan dev server)
+npm run build
 php artisan serve
-npm run dev
 
-# 6. Menjalankan automated test
-php artisan test
-```
-
-### Sub-Project Video Bumper (Opsional)
-```bash
-cd video-bumper
-npm install
-npm run preview   # Membuka Remotion Studio di browser
-npm run render    # Merender video ke out/kriyadesa-bumper.mp4
+# Opsional: menjalankan semua service lokal sekaligus (Laravel + Vite + Queue + Pail)
+composer dev
 ```
