@@ -24,8 +24,23 @@ class DuitkuService
         $paymentAmount = (int) round((float) $parentOrder->grand_total);
         $signature = md5($merchantCode . $merchantOrderId . $paymentAmount . $apiKey);
 
-        $callbackUrl = config('services.duitku.callback_url') ?: url('/api/duitku/callback');
-        $returnUrl = config('services.duitku.return_url') ?: url('/orders');
+        $configuredCallback = (string) config('services.duitku.callback_url');
+        $configuredReturn = (string) config('services.duitku.return_url');
+
+        $callbackUrl = filter_var($configuredCallback, FILTER_VALIDATE_URL)
+            ? $configuredCallback
+            : url('/api/duitku/callback');
+
+        $returnUrl = filter_var($configuredReturn, FILTER_VALIDATE_URL)
+            ? $configuredReturn
+            : url('/orders');
+
+        if ($configuredCallback !== '' && $callbackUrl !== $configuredCallback) {
+            Log::warning('DUITKU_CALLBACK_URL invalid, falling back to app url()', [
+                'configured' => $configuredCallback,
+                'fallback' => $callbackUrl,
+            ]);
+        }
 
         $buyer = $parentOrder->buyer;
         $addressSnapshot = $parentOrder->shipping_address_snapshot ?? [];
@@ -92,18 +107,150 @@ class DuitkuService
         ]);
     }
 
-    public function verifyCallbackSignature(string $merchantCode, string|int $amount, string $merchantOrderId, string $signature): bool
+    public function verifyCallbackSignature(string $merchantCode, string|int $amount, string $merchantOrderId, string $signature, array $payload = []): bool
     {
         $configuredMerchant = (string) config('services.duitku.merchant_code', 'DS00000');
         $apiKey = (string) config('services.duitku.api_key', 'sandbox_api_key');
 
-        if ($merchantCode !== $configuredMerchant) {
+        if ($merchantCode !== $configuredMerchant || $signature === '') {
             return false;
         }
 
-        $expectedSignature = md5($merchantCode . $amount . $merchantOrderId . $apiKey);
+        $normalizedSig = strtolower(trim($signature));
 
-        return hash_equals($expectedSignature, $signature);
+        $candidates = [
+            // Legacy MD5
+            md5($merchantCode . $amount . $merchantOrderId . $apiKey),
+            // HMAC-SHA256 Formula V1 (default)
+            hash_hmac('sha256', $merchantCode . $amount . $merchantOrderId, $apiKey),
+        ];
+
+        // HMAC-SHA256 Formula V2
+        if (isset($payload['reference'], $payload['paymentCode'], $payload['resultCode'], $payload['publisherOrderId'])) {
+            $v2String = $merchantCode
+                . $amount
+                . $merchantOrderId
+                . (string) $payload['reference']
+                . (string) $payload['paymentCode']
+                . (string) $payload['resultCode']
+                . (string) $payload['publisherOrderId'];
+            $candidates[] = hash_hmac('sha256', $v2String, $apiKey);
+        }
+
+        foreach ($candidates as $expected) {
+            if (hash_equals(strtolower($expected), $normalizedSig)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Sinkronisasi status transaksi langsung ke API Cek Transaksi Duitku.
+     *
+     * @return array{status: string, message: string, data?: array<string, mixed>}
+     */
+    public function syncTransactionStatus(ParentOrder $parentOrder): array
+    {
+        if ($parentOrder->payment_status === 'paid') {
+            return [
+                'status' => 'paid',
+                'message' => "Tagihan {$parentOrder->invoice_number} sudah lunas.",
+            ];
+        }
+
+        $merchantCode = (string) config('services.duitku.merchant_code', 'DS00000');
+        $apiKey = (string) config('services.duitku.api_key', 'sandbox_api_key');
+        $env = (string) config('services.duitku.env', 'sandbox');
+
+        $isPlaceholderCreds = in_array($merchantCode, ['', 'DS00000'], true)
+            || in_array($apiKey, ['', 'your_duitku_sandbox_api_key', 'sandbox_api_key'], true);
+
+        $reference = (string) ($parentOrder->payment?->duitku_reference ?? '');
+        if ($isPlaceholderCreds || str_starts_with($reference, 'DK-SIM-')) {
+            return [
+                'status' => $parentOrder->payment_status,
+                'message' => 'Transaksi ini menggunakan QRIS simulasi lokal dan belum terhubung ke server Duitku.',
+            ];
+        }
+
+        $endpoint = $env === 'production'
+            ? 'https://passport.duitku.com/webapi/api/merchant/transactionStatus'
+            : 'https://sandbox.duitku.com/webapi/api/merchant/transactionStatus';
+
+        $merchantOrderId = $parentOrder->invoice_number;
+
+        // Coba HMAC-SHA256 terlebih dahulu, lalu fallback ke MD5 jika ditolak signature-nya
+        $signatures = [
+            hash_hmac('sha256', $merchantCode . $merchantOrderId, $apiKey),
+            md5($merchantCode . $merchantOrderId . $apiKey),
+        ];
+
+        $lastError = 'Gagal memeriksa status ke Duitku.';
+
+        foreach ($signatures as $signature) {
+            try {
+                $response = Http::timeout(15)->post($endpoint, [
+                    'merchantCode' => $merchantCode,
+                    'merchantOrderId' => $merchantOrderId,
+                    'signature' => $signature,
+                ]);
+
+                if ($response->successful()) {
+                    $data = $response->json() ?? [];
+                    $statusCode = (string) ($data['statusCode'] ?? '');
+
+                    if ($statusCode === '00') {
+                        $this->settlePaidOrder($parentOrder, $data, $signature);
+
+                        return [
+                            'status' => 'paid',
+                            'message' => "Pembayaran {$merchantOrderId} terkonfirmasi lunas dari Duitku!",
+                            'data' => $data,
+                        ];
+                    }
+
+                    if ($statusCode === '01') {
+                        return [
+                            'status' => 'unpaid',
+                            'message' => 'Pembayaran masih berstatus menunggu (pending) di Duitku. Jika baru saja membayar, coba beberapa detik lagi.',
+                            'data' => $data,
+                        ];
+                    }
+
+                    return [
+                        'status' => $parentOrder->payment_status,
+                        'message' => 'Status dari Duitku: ' . ($data['statusMessage'] ?? "Kode {$statusCode}"),
+                        'data' => $data,
+                    ];
+                }
+
+                $lastError = 'Respons Duitku HTTP ' . $response->status();
+                Log::warning('Duitku transactionStatus non-200', [
+                    'merchant_order_id' => $merchantOrderId,
+                    'status' => $response->status(),
+                    'body' => $response->body(),
+                ]);
+
+                // Jika bukan error signature (401/400), tidak perlu coba signature alternatif
+                if (! in_array($response->status(), [400, 401], true)) {
+                    break;
+                }
+            } catch (\Throwable $e) {
+                $lastError = 'Koneksi ke Duitku gagal: ' . $e->getMessage();
+                Log::warning('Duitku transactionStatus exception', [
+                    'merchant_order_id' => $merchantOrderId,
+                    'error' => $e->getMessage(),
+                ]);
+                break;
+            }
+        }
+
+        return [
+            'status' => $parentOrder->payment_status,
+            'message' => $lastError,
+        ];
     }
 
     /**

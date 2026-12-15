@@ -62,6 +62,7 @@ Route::middleware('auth')->group(function () {
     // Direct QRIS Payment & Polling
     Route::get('/orders/{invoice_number}/pay', [PaymentController::class, 'show'])->name('payment.show');
     Route::get('/orders/{invoice_number}/status', [PaymentController::class, 'status'])->name('payment.status');
+    Route::post('/orders/{invoice_number}/check-status', [PaymentController::class, 'checkStatus'])->name('payment.check');
     Route::post('/orders/{invoice_number}/simulate-callback', [PaymentController::class, 'simulateCallback'])->name('payment.simulate');
 
     // Buyer Orders, Confirmation, Disputes, Reviews

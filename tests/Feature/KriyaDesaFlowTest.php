@@ -13,6 +13,7 @@ use App\Services\ShippingCalcService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -284,5 +285,70 @@ class KriyaDesaFlowTest extends TestCase
         $this->actingAs($buyer)->get('/warehouse/qc')->assertForbidden();
         $this->actingAs($buyer)->get('/admin/payouts')->assertForbidden();
         $this->actingAs($buyer)->get('/admin/stores')->assertForbidden();
+    }
+
+    public function test_duitku_callback_accepts_hmac_sha256_and_manual_status_check_settles_order(): void
+    {
+        $buyer = User::where('email', 'pembeli@kriyadesa.test')->firstOrFail();
+        $kendi = Product::where('slug', 'guci-terakota-ukir-klasik-60cm')->firstOrFail();
+
+        CartItem::create([
+            'user_id' => $buyer->id,
+            'product_id' => $kendi->id,
+            'quantity' => 1,
+            'use_wooden_crate' => false,
+        ]);
+
+        $address = $buyer->addresses()->firstOrFail();
+        $this->actingAs($buyer)->post('/checkout', ['address_id' => $address->id]);
+        $parentOrder = ParentOrder::with('payment')->latest('id')->firstOrFail();
+
+        $merchantCode = 'DS39459';
+        $apiKey = 'sandbox_secret_key_test';
+        config()->set('services.duitku.merchant_code', $merchantCode);
+        config()->set('services.duitku.api_key', $apiKey);
+        config()->set('services.duitku.env', 'sandbox');
+
+        // 1. Test HMAC-SHA256 V1 callback verification
+        $amount = (int) round((float) $parentOrder->grand_total);
+        $hmacV1 = hash_hmac('sha256', $merchantCode . $amount . $parentOrder->invoice_number, $apiKey);
+
+        $this->postJson('/api/duitku/callback', [
+            'merchantCode' => $merchantCode,
+            'amount' => (string) $amount,
+            'merchantOrderId' => $parentOrder->invoice_number,
+            'resultCode' => '00',
+            'signature' => $hmacV1,
+        ])->assertOk();
+
+        $this->assertEquals('paid', $parentOrder->fresh()->payment_status);
+
+        // 2. Test manual checkStatus syncing from Duitku transactionStatus API
+        CartItem::create([
+            'user_id' => $buyer->id,
+            'product_id' => $kendi->id,
+            'quantity' => 1,
+            'use_wooden_crate' => false,
+        ]);
+        $this->actingAs($buyer)->post('/checkout', ['address_id' => $address->id]);
+        $secondOrder = ParentOrder::with('payment')->latest('id')->firstOrFail();
+        $secondOrder->payment->update(['duitku_reference' => 'DS39459TESTREF']);
+
+        Http::fake([
+            'https://sandbox.duitku.com/webapi/api/merchant/transactionStatus' => Http::response([
+                'merchantOrderId' => $secondOrder->invoice_number,
+                'reference' => 'DS39459TESTREF',
+                'amount' => (string) (int) round((float) $secondOrder->grand_total),
+                'fee' => '0.00',
+                'statusCode' => '00',
+                'statusMessage' => 'SUCCESS',
+            ], 200),
+        ]);
+
+        $this->actingAs($buyer)
+            ->post(route('payment.check', $secondOrder->invoice_number))
+            ->assertRedirect(route('buyer.orders.index'));
+
+        $this->assertEquals('paid', $secondOrder->fresh()->payment_status);
     }
 }

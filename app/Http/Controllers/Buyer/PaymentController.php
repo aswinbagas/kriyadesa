@@ -44,6 +44,33 @@ class PaymentController extends Controller
         ]);
     }
 
+    public function checkStatus(Request $request, string $invoiceNumber): RedirectResponse|JsonResponse
+    {
+        $parentOrder = ParentOrder::where('invoice_number', $invoiceNumber)
+            ->where('buyer_id', $request->user()->id)
+            ->with('payment')
+            ->firstOrFail();
+
+        $result = $this->duitkuService->syncTransactionStatus($parentOrder);
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'invoice_number' => $parentOrder->invoice_number,
+                'payment_status' => $result['status'],
+                'message' => $result['message'],
+                'redirect_url' => route('buyer.orders.index'),
+            ]);
+        }
+
+        if ($result['status'] === 'paid') {
+            return redirect()->route('buyer.orders.index')
+                ->with('success', $result['message']);
+        }
+
+        return redirect()->route('payment.show', $parentOrder->invoice_number)
+            ->with('info', $result['message']);
+    }
+
     public function simulateCallback(Request $request, string $invoiceNumber): RedirectResponse|JsonResponse
     {
         abort_unless(app()->environment(['local', 'testing']), 403, 'Simulasi hanya tersedia pada mode lokal.');
