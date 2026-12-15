@@ -22,6 +22,14 @@
                         Dikirim via <strong>{{ $subOrder->shipping_courier }} ({{ $subOrder->shipping_service }})</strong> — Nomor Resi: <strong class="font-mono">{{ $subOrder->tracking_number }}</strong>
                     </div>
                 @endif
+
+                @if ($subOrder->status === 'cancelled' && $subOrder->cancellation_reason)
+                    <div class="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 space-y-1">
+                        <p class="font-bold">Pesanan Dibatalkan oleh Lapak</p>
+                        <p><strong>Alasan:</strong> {{ $subOrder->cancellation_reason }}</p>
+                        <p class="text-[11px] text-red-700">Status dana: {{ $subOrder->payout_status_label }}.</p>
+                    </div>
+                @endif
             </div>
 
             <!-- Items & Reviews -->

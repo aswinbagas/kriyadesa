@@ -15,7 +15,7 @@ class WarehouseQcController extends Controller
         $tab = $request->query('tab', 'queue');
 
         $queueOrders = SubOrder::where('status', 'at_warehouse_packing')
-            ->with(['parentOrder.buyer', 'store', 'items.product'])
+            ->with(['parentOrder.buyer', 'store', 'items.product', 'warehouseStaff', 'qcRejectedBy'])
             ->latest()
             ->get();
 
@@ -43,6 +43,9 @@ class WarehouseQcController extends Controller
         $subOrder->update([
             'warehouse_qc_photo_url' => 'storage/' . $path,
             'warehouse_staff_id' => $request->user()->id,
+            'qc_rejection_reason' => null,
+            'qc_rejected_at' => null,
+            'qc_rejected_by' => null,
         ]);
 
         return back()->with('success', "Foto bukti QC sebelum dipeti kayu untuk {$subOrder->sub_order_number} berhasil diunggah.");
@@ -75,8 +78,59 @@ class WarehouseQcController extends Controller
             'tracking_number' => trim($validated['tracking_number']),
             'status' => 'shipped',
             'shipped_at' => now(),
+            'qc_rejection_reason' => null,
+            'qc_rejected_at' => null,
+            'qc_rejected_by' => null,
+            'warehouse_return_reason' => null,
         ]);
 
         return back()->with('success', "Nomor resi {$validated['tracking_number']} disimpan. Pesanan {$subOrder->sub_order_number} kini berstatus Dikirim.");
+    }
+
+    public function rejectQc(Request $request, SubOrder $subOrder): RedirectResponse
+    {
+        if ($subOrder->status !== 'at_warehouse_packing') {
+            return back()->with('error', 'Pesanan ini tidak berada dalam antrean QC Gudang.');
+        }
+
+        if (empty($subOrder->warehouse_qc_photo_url)) {
+            return back()->with('error', 'QC hanya dapat ditolak setelah Staff Gudang mengunggah foto bukti QC.');
+        }
+
+        $validated = $request->validate([
+            'qc_rejection_reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ]);
+
+        $subOrder->update([
+            'warehouse_qc_photo_url' => null,
+            'qc_rejection_reason' => trim($validated['qc_rejection_reason']),
+            'qc_rejected_at' => now(),
+            'qc_rejected_by' => $request->user()->id,
+        ]);
+
+        return back()->with('success', "Hasil QC {$subOrder->sub_order_number} ditolak dan dikembalikan ke Staff Gudang untuk pemeriksaan ulang.");
+    }
+
+    public function returnToSeller(Request $request, SubOrder $subOrder): RedirectResponse
+    {
+        if ($subOrder->status !== 'at_warehouse_packing') {
+            return back()->with('error', 'Pesanan ini tidak berada dalam antrean QC Gudang.');
+        }
+
+        $validated = $request->validate([
+            'warehouse_return_reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ]);
+
+        $subOrder->update([
+            'status' => 'in_production',
+            'warehouse_qc_photo_url' => null,
+            'warehouse_staff_id' => $request->user()->id,
+            'warehouse_return_reason' => trim($validated['warehouse_return_reason']),
+            'qc_rejection_reason' => null,
+            'qc_rejected_at' => null,
+            'qc_rejected_by' => null,
+        ]);
+
+        return back()->with('success', "Pesanan {$subOrder->sub_order_number} dikembalikan ke pengrajin ({$subOrder->store->name}) untuk perbaikan/penggantian.");
     }
 }

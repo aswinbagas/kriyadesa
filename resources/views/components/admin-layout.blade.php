@@ -11,7 +11,7 @@
 
                 <nav class="space-y-1 text-sm font-medium">
                     <a href="{{ route('warehouse.qc.index') }}" class="block px-3 py-2 rounded-xl {{ request()->routeIs('warehouse.*') ? 'bg-[#B85032] text-white' : 'text-[#26211D] hover:bg-[#FAF7F2]' }}">
-                        Gudang QC & Resi
+                        {{ auth()->user()?->role === 'admin_bumdes' ? 'Monitoring QC Gudang' : 'Gudang QC & Resi' }}
                     </a>
                     @if (auth()->user()?->role === 'admin_bumdes')
                         <a href="{{ route('admin.payouts.index') }}" class="block px-3 py-2 rounded-xl {{ request()->routeIs('admin.payouts.*') ? 'bg-[#B85032] text-white' : 'text-[#26211D] hover:bg-[#FAF7F2]' }}">

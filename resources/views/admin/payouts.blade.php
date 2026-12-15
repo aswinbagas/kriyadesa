@@ -11,6 +11,7 @@
                     <option value="ready_to_payout" {{ $statusFilter === 'ready_to_payout' ? 'selected' : '' }}>Siap Dicairkan</option>
                     <option value="held" {{ $statusFilter === 'held' ? 'selected' : '' }}>Masih Ditahan (Escrow)</option>
                     <option value="paid_out" {{ $statusFilter === 'paid_out' ? 'selected' : '' }}>Sudah Dicairkan</option>
+                    <option value="refunded" {{ $statusFilter === 'refunded' ? 'selected' : '' }}>Dikembalikan (Refund)</option>
                     <option value="all" {{ $statusFilter === 'all' ? 'selected' : '' }}>Semua Status</option>
                 </select>
             </form>
@@ -87,6 +88,10 @@
                             @if ($sub->payout_proof_url)
                                 <a href="{{ asset($sub->payout_proof_url) }}" target="_blank" class="font-semibold text-[#B85032] underline">Lihat Bukti Transfer</a>
                             @endif
+                        </div>
+                    @elseif ($sub->payout_status === 'refunded' && $sub->cancellation_reason)
+                        <div class="text-xs text-red-700 pt-2 border-t border-[#E8DFD5]">
+                            <strong>Alasan Dibatalkan / Refund:</strong> {{ $sub->cancellation_reason }}
                         </div>
                     @endif
                 </div>

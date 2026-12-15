@@ -28,6 +28,11 @@ class SubOrder extends Model
         'tracking_number',
         'warehouse_qc_photo_url',
         'warehouse_staff_id',
+        'qc_rejection_reason',
+        'qc_rejected_at',
+        'qc_rejected_by',
+        'warehouse_return_reason',
+        'cancellation_reason',
         'shipped_at',
         'completed_at',
         'payout_status',
@@ -46,6 +51,7 @@ class SubOrder extends Model
             'platform_fee_amount' => 'decimal:2',
             'net_seller_amount' => 'decimal:2',
             'shipped_at' => 'datetime',
+            'qc_rejected_at' => 'datetime',
             'completed_at' => 'datetime',
             'paid_out_at' => 'datetime',
         ];
@@ -69,6 +75,11 @@ class SubOrder extends Model
     public function warehouseStaff(): BelongsTo
     {
         return $this->belongsTo(User::class, 'warehouse_staff_id');
+    }
+
+    public function qcRejectedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'qc_rejected_by');
     }
 
     public function paidOutBy(): BelongsTo

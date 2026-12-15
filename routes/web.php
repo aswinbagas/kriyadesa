@@ -144,6 +144,7 @@ Route::prefix('seller')->name('seller.')->middleware(['auth', 'store.access'])->
     Route::middleware('store.access:orders')->group(function () {
         Route::get('/orders', [SellerOrderController::class, 'index'])->name('orders.index');
         Route::post('/orders/{subOrder}/accept', [SellerOrderController::class, 'acceptOrder'])->name('orders.accept');
+        Route::post('/orders/{subOrder}/reject', [SellerOrderController::class, 'rejectOrder'])->name('orders.reject');
         Route::post('/orders/{subOrder}/deliver-warehouse', [SellerOrderController::class, 'deliverToWarehouse'])->name('orders.deliver');
     });
 });
@@ -151,8 +152,18 @@ Route::prefix('seller')->name('seller.')->middleware(['auth', 'store.access'])->
 // Gudang BUMDes (warehouse_staff & admin_bumdes)
 Route::prefix('warehouse')->name('warehouse.')->middleware(['auth', 'role:warehouse_staff,admin_bumdes'])->group(function () {
     Route::get('/qc', [WarehouseQcController::class, 'index'])->name('qc.index');
-    Route::post('/qc/{subOrder}/photo', [WarehouseQcController::class, 'uploadQcPhoto'])->name('qc.photo');
-    Route::post('/qc/{subOrder}/ship', [WarehouseQcController::class, 'shipOrder'])->name('qc.ship');
+
+    // Eksekusi fisik QC & Pengiriman (khusus warehouse_staff)
+    Route::middleware('role:warehouse_staff')->group(function () {
+        Route::post('/qc/{subOrder}/photo', [WarehouseQcController::class, 'uploadQcPhoto'])->name('qc.photo');
+        Route::post('/qc/{subOrder}/ship', [WarehouseQcController::class, 'shipOrder'])->name('qc.ship');
+        Route::post('/qc/{subOrder}/return-seller', [WarehouseQcController::class, 'returnToSeller'])->name('qc.return-seller');
+    });
+
+    // Penolakan hasil QC oleh pengawas (khusus admin_bumdes)
+    Route::middleware('role:admin_bumdes')->group(function () {
+        Route::post('/qc/{subOrder}/reject', [WarehouseQcController::class, 'rejectQc'])->name('qc.reject');
+    });
 });
 
 // Admin BUMDes (Super Admin & Bendahara)
